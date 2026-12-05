@@ -27,6 +27,9 @@ npm run build
   Rung không chạy trên iOS Safari; app Android cần quyền `android.permission.VIBRATE`
   trong `AndroidManifest.xml`.
 
+- Khối đặc biệt: Floppy 1x3x3 (giải tối ưu, tối đa 8 nước) và Mirror cube
+  (logic và bộ giải 3x3; không nhập màu được).
+
 ## Bộ giải
 
 - 2x2: tối ưu (tối đa 11 nước).

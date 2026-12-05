@@ -138,6 +138,9 @@ h1 span {
 }
 
 .preview i { border-radius: 3px; }
+.preview.mirror { grid-template-columns: 2fr 3fr 5fr !important; grid-template-rows: 5fr 3fr 2fr; }
+.preview.floppy { height: 28px; margin: 20px 0; grid-template-rows: 1fr; overflow: hidden; }
+.preview.floppy i:nth-child(n + 4) { display: none; }
 
 button { font: inherit; font-weight: 600; cursor: pointer; touch-action: manipulation; }
 button:disabled { opacity: 0.35; cursor: default; }

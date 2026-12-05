@@ -4,14 +4,14 @@ import { FACE_COLORS } from "../view/colors";
 
 /** Hình xem trước: một mặt khối với đúng số ô. */
 function preview(definition: PuzzleDefinition): HTMLElement {
-  const size = definition.create().size;
+  const { size, kind } = definition.create();
   const grid = document.createElement("span");
-  grid.className = "preview";
+  grid.className = `preview ${kind}`;
   grid.style.gridTemplateColumns = `repeat(${size}, 1fr)`;
 
   for (let i = 0; i < size * size; i++) {
     const cell = document.createElement("i");
-    cell.style.background = FACE_COLORS[(i * 5 + Math.floor(i / size)) % 6];
+    cell.style.background = kind === "mirror" ? "#d3d9e4" : FACE_COLORS[(i * 5 + Math.floor(i / size)) % 6];
     grid.appendChild(cell);
   }
 

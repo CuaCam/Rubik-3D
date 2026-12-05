@@ -1,8 +1,9 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { FACE_AXES, moveName, parseMove, stickerLayout, type Axis, type CubeNxN } from "../puzzles/cube/CubeNxN";
+import { FACE_AXES, moveName, parseMove, type Axis, type CubeNxN } from "../puzzles/cube/CubeNxN";
 import { FACE_COLORS, FACE_SYMBOLS } from "./colors";
 import { createHintArrows, disposeArrows } from "./hintArrows";
+import { pieceBox, piecePoses } from "../puzzles/mirror/MirrorCube";
 
 export const MIN_ZOOM = 0.6;
 export const MAX_ZOOM = 1.5;
@@ -28,6 +29,7 @@ export class CubeView {
   private zoom = 1;
   private arrows: THREE.Group | null = null;
   private arrowMove: string | null = null;
+  private mirrorShapes = new Map<string, THREE.BufferGeometry>();
   private symbolTextures = new Map<string, THREE.Texture>();
   private frameRequested = false;
   private powerSave = false;
@@ -69,7 +71,11 @@ export class CubeView {
     for (let x = -h; x <= h; x++) {
       for (let y = -h; y <= h; y++) {
         for (let z = -h; z <= h; z++) {
-          if (Math.max(Math.abs(x), Math.abs(y), Math.abs(z)) < h) continue;
+          if (cube.kind === "floppy" ? y !== 0 : Math.max(Math.abs(x), Math.abs(y), Math.abs(z)) < h) continue;
+          if (cube.kind === "mirror") {
+            this.addMirrorCubie(new THREE.Vector3(x, y, z), byKey);
+            continue;
+          }
           const cubie = new THREE.Mesh(body, bodyMaterial);
           cubie.position.set(x, y, z);
           cubie.userData.home = new THREE.Vector3(x, y, z);
@@ -80,7 +86,7 @@ export class CubeView {
       }
     }
 
-    for (const { face, position } of stickerLayout(size)) {
+    for (const { face, position } of cube.kind === "mirror" ? [] : cube.layout()) {
       const normal = new THREE.Vector3();
       normal.setComponent(FACE_AXES[face].axis, FACE_AXES[face].sign);
 
@@ -96,6 +102,35 @@ export class CubeView {
     this.sync();
   }
 
+  /** Mảnh mirror đặt tại gốc; hình dạng và hướng được gán khi sync. */
+  private addMirrorCubie(slot: THREE.Vector3, byKey: Map<string, THREE.Mesh>): void {
+    const material = (byKey.values().next().value?.material as THREE.Material | undefined)
+      ?? new THREE.MeshStandardMaterial({ color: 0xd3d9e4, metalness: 0.35, roughness: 0.32 });
+    const cubie = new THREE.Mesh(new THREE.BufferGeometry(), material);
+    cubie.userData.home = slot;
+    byKey.set(slot.toArray().join(","), cubie);
+    this.cubies.push(cubie);
+    this.root.add(cubie);
+  }
+
+  private syncMirror(): void {
+    for (const { slot, home, rotation: [a, b, c] } of piecePoses(this.cube.getState())) {
+      const cubie = this.cubies.find((m) => (m.userData.home as THREE.Vector3).toArray().join() === slot.join());
+      if (!cubie) continue;
+      let shape = this.mirrorShapes.get(home.join());
+      if (!shape) {
+        const { size, center } = pieceBox(home);
+        shape = new RoundedBoxGeometry(size[0] - 0.05, size[1] - 0.05, size[2] - 0.05, 3, 0.05)
+          .translate(...center);
+        this.mirrorShapes.set(home.join(), shape);
+      }
+      cubie.geometry = shape;
+      cubie.quaternion.setFromRotationMatrix(
+        new THREE.Matrix4().set(a[0], a[1], a[2], 0, b[0], b[1], b[2], 0, c[0], c[1], c[2], 0, 0, 0, 0, 1)
+      );
+    }
+  }
+
   private clear(): void {
     const geometries = new Set<THREE.BufferGeometry>();
     const materials = new Set<THREE.Material>();
@@ -106,6 +141,8 @@ export class CubeView {
       mesh.removeFromParent();
     }
 
+    this.mirrorShapes.forEach((g) => geometries.add(g));
+    this.mirrorShapes.clear();
     geometries.forEach((g) => g.dispose());
     materials.forEach((m) => m.dispose());
     this.cubies = [];
@@ -114,6 +151,12 @@ export class CubeView {
 
   /** Tô lại màu theo trạng thái logic. */
   public sync(): void {
+    if (this.cube.kind === "mirror") {
+      this.syncMirror();
+      this.requestRender();
+      return;
+    }
+
     this.cube.getState().forEach((color, i) => {
       const material = this.stickers[i].material;
       material.color.set(FACE_COLORS[color]);
@@ -131,7 +174,11 @@ export class CubeView {
     if (move === this.arrowMove) return;
     this.arrowMove = move;
     if (this.arrows) disposeArrows(this.arrows);
-    this.arrows = move ? createHintArrows(move, this.cube.size) : null;
+    const half: Partial<Record<string, [number, number, number]>> = {
+      floppy: [1.5, 0.5, 1.5],
+      mirror: [1.95, 2.1, 1.75],
+    };
+    this.arrows = move ? createHintArrows(move, this.cube.size, half[this.cube.kind]) : null;
     if (this.arrows) this.root.add(this.arrows);
     this.requestRender();
   }
@@ -211,7 +258,7 @@ export class CubeView {
     const cubie = (isSticker ? hit.object.parent : hit.object) as THREE.Mesh;
     const normal: THREE.Vector3 = isSticker
       ? hit.object.userData.normal.clone()
-      : hit.face.normal.clone().round();
+      : hit.face.normal.clone().applyQuaternion(cubie.quaternion).round();
 
     if (normal.lengthSq() !== 1) return null;
 
@@ -248,7 +295,11 @@ export class CubeView {
     const axis = [0, 1, 2].find((i) => Math.abs(rotation.getComponent(i)) > 0.5) as Axis;
     const coordinate = hit.position.getComponent(axis);
 
-    return moveName(this.cube.size, axis, coordinate, rotation.getComponent(axis));
+    const move = moveName(this.cube.size, axis, coordinate, rotation.getComponent(axis));
+    if (this.cube.kind !== "floppy") return move;
+
+    // Floppy chỉ xoay nửa vòng bốn lớp bên.
+    return /^[RLFB]/.test(move) ? `${move[0]}2` : null;
   }
 
   public orbit(dx: number, dy: number): void {
@@ -288,7 +339,8 @@ export class CubeView {
 
   private applyScale(): void {
     // Mọi kích thước NxN chiếm cùng một khoảng trên màn hình.
-    this.root.scale.setScalar((3 / (this.cube?.size ?? 3)) * this.zoom);
+    const fit = this.cube?.kind === "mirror" ? 0.8 : 1;
+    this.root.scale.setScalar((3 / (this.cube?.size ?? 3)) * fit * this.zoom);
   }
 
   private resize(): void {

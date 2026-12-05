@@ -1,3 +1,4 @@
+import type { CubeKind } from "../puzzles/cube/CubeNxN";
 import { t } from "../i18n/i18n";
 import { lessonsFor, type Lesson } from "../learn/lessons";
 
@@ -10,10 +11,10 @@ export function createLearnDialog(onSelect: (lesson: Lesson) => void) {
   });
 
   return {
-    open(size: number): void {
-      document.getElementById("learn-title")!.textContent = t("Học giải {n}", { n: `${size}×${size}` });
+    open(cube: { size: number; kind: CubeKind }, name: string): void {
+      document.getElementById("learn-title")!.textContent = t("Học giải {n}", { n: name });
       document.getElementById("learn-list")!.replaceChildren(
-        ...lessonsFor(size).map((lesson, i) => {
+        ...lessonsFor(cube.size, cube.kind).map((lesson, i) => {
           const button = document.createElement("button");
           button.type = "button";
           button.className = "lesson";

@@ -1,4 +1,6 @@
 /** Điểm vào chung của các bộ giải. Thêm loại khối mới: thêm vào bảng dưới. */
+import type { CubeKind } from "../puzzles/cube/CubeNxN";
+import { solveFloppy } from "../puzzles/floppy/Floppy";
 import { validateState } from "../puzzles/cube/validate";
 import { solve2x2 } from "./solve2x2";
 import { solve3x3 } from "./solve3x3";
@@ -13,7 +15,9 @@ const SOLVERS: Record<number, (state: number[]) => string[]> = {
   7: (state) => solveBig(7, state),
 };
 
-export function solve(size: number, state: number[]): string[] {
+export function solve(size: number, state: number[], kind: CubeKind = "cube"): string[] {
+  if (kind === "floppy") return solveFloppy(state);
+
   const error = validateState(state, size);
   if (error) throw new Error(error);
   if (!SOLVERS[size]) throw new Error("Chưa có bộ giải cho loại khối này.");

@@ -12,6 +12,8 @@ import { setLanguage, translateMessage } from "../src/i18n/i18n";
 import { lessonMoves, lessonsFor, lessonState } from "../src/learn/lessons";
 import { advance } from "../src/learn/progress";
 import { CubeNxN } from "../src/puzzles/cube/CubeNxN";
+import { Floppy, validateFloppy } from "../src/puzzles/floppy/Floppy";
+import { pieceBox, piecePoses } from "../src/puzzles/mirror/MirrorCube";
 
 const facelets = (state: number[]) => state.map((c) => FACES[c]).join("");
 
@@ -104,8 +106,8 @@ describe.each(PuzzleRegistry.getAll())("bộ giải $id", (definition) => {
       const cube = definition.create();
       const moves = cube.getAvailableMoves(); // gồm cả lớp giữa
       for (let k = 0; k < 60; k++) cube.applyMove(moves[Math.floor(Math.random() * moves.length)]);
-      expect(validateState(cube.getState(), cube.size)).toBeNull();
-      const solution = solve(cube.size, cube.getState());
+      expect(cube.kind === "floppy" ? validateFloppy(cube.getState()) : validateState(cube.getState(), cube.size)).toBeNull();
+      const solution = solve(cube.size, cube.getState(), cube.kind);
       cube.applySequence(solution);
       expect(cube.isSolved()).toBe(true);
       if (cube.size === 2) expect(solution.length).toBeLessThanOrEqual(11);
@@ -114,7 +116,7 @@ describe.each(PuzzleRegistry.getAll())("bộ giải $id", (definition) => {
 
   it("khối đã giải không cần nước nào", () => {
     const cube = definition.create();
-    expect(solve(cube.size, cube.getState())).toEqual([]);
+    expect(solve(cube.size, cube.getState(), cube.kind)).toEqual([]);
   });
 });
 
@@ -205,5 +207,48 @@ describe("tiếng Anh", () => {
     setLanguage("en");
     expect(translateMessage(validateState([0], 3)!)).toMatch(/exactly 54/);
     setLanguage("vi");
+  });
+});
+
+describe("Floppy", () => {
+  it("có đúng 192 trạng thái, giải tối đa 8 nước", () => {
+    const seen = new Map([[new Floppy().getState().join(), new Floppy().getState()]]);
+    for (const state of seen.values()) {
+      for (const move of ["R2", "L2", "F2", "B2"]) {
+        const cube = new Floppy();
+        cube.setState(state);
+        cube.applyMove(move);
+        seen.set(cube.getState().join(), cube.getState());
+      }
+    }
+    expect(seen.size).toBe(192);
+    expect(Math.max(...[...seen.values()].map((s) => solve(3, s, "floppy").length))).toBe(8);
+  });
+
+  it("bài học giải được", () => {
+    for (const lesson of lessonsFor(3, "floppy")) {
+      const cube = new Floppy();
+      cube.setState(lessonState(3, lesson, "floppy"));
+      expect(cube.isSolved()).toBe(false);
+      cube.applySequence(lessonMoves(lesson));
+      expect(cube.isSolved()).toBe(true);
+    }
+  });
+});
+
+describe("Mirror", () => {
+  it("sau khi xáo, mỗi mảnh nằm gọn trong đúng vị trí của nó", () => {
+    const cube = new CubeNxN(3);
+    for (let i = 0; i < 100; i++) {
+      const moves = cube.getAvailableMoves();
+      cube.applyMove(moves[Math.floor(Math.random() * moves.length)]);
+      const poses = piecePoses(cube.getState());
+      expect(poses).toHaveLength(26);
+      expect(new Set(poses.map((p) => p.home.join())).size).toBe(26);
+      for (const { slot, home, rotation } of poses) {
+        const turned = rotation.map((r) => r.reduce((s, v, k) => s + v * pieceBox(home).center[k], 0));
+        turned.forEach((v, k) => expect(Math.sign(Math.round(v * 100)) === slot[k] || slot[k] === 0).toBe(true));
+      }
+    }
   });
 });

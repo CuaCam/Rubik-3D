@@ -1,5 +1,13 @@
 /** Bản tiếng Anh; khoá là câu tiếng Việt gốc. */
 export const EN: Record<string, string> = {
+  "Khối đặc biệt": "Special puzzles",
+  "Floppy · chỉ xoay nửa vòng": "Floppy · half turns only",
+  "Một màu · phân biệt bằng kích thước": "One color · pieces differ by size",
+  "Bộ ba nửa vòng": "Three half turns",
+  "Xoay phải, trước rồi phải để chuyển các mảnh bên phải.": "Right, front, right moves the right-hand pieces.",
+  "Xen kẽ hai lớp": "Alternate two layers",
+  "Lặp phải và trước để hoán đổi nhiều mảnh cùng lúc.": "Repeat right and front to swap several pieces.",
+  "Trạng thái này không thể có trên Floppy cube.": "This state is impossible on a Floppy cube.",
   "Đã giải xong": "Solved",
   "Chế độ tự do": "Free play",
   "Vuốt trên khối để xoay lớp, kéo vùng trống để xoay cả khối, chụm hai ngón để đổi kích thước.": "Swipe on the cube to turn a layer, drag empty space to rotate, pinch to resize.",

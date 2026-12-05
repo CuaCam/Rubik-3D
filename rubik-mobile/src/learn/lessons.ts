@@ -1,6 +1,7 @@
 /** Bài học: mỗi bài là một thế tập, làm theo công thức thì khối được giải. */
 import { invertMove } from "../core/History";
-import { CubeNxN } from "../puzzles/cube/CubeNxN";
+import { CubeNxN, type CubeKind } from "../puzzles/cube/CubeNxN";
+import { Floppy } from "../puzzles/floppy/Floppy";
 import { ROTATIONS, rotateState } from "../puzzles/cube/rotations";
 
 export interface Lesson {
@@ -39,7 +40,13 @@ const PARITY: Lesson = {
   algorithm: "2R2 B2 U2 2L U2 2R' U2 2R U2 F2 2R F2 2L' B2 2R2",
 };
 
-export function lessonsFor(size: number): Lesson[] {
+const FLOPPY: Lesson[] = [
+  { title: "Bộ ba nửa vòng", text: "Xoay phải, trước rồi phải để chuyển các mảnh bên phải.", algorithm: "R2 F2 R2" },
+  { title: "Xen kẽ hai lớp", text: "Lặp phải và trước để hoán đổi nhiều mảnh cùng lúc.", algorithm: "R2 F2 R2 F2" },
+];
+
+export function lessonsFor(size: number, kind: CubeKind = "cube"): Lesson[] {
+  if (kind === "floppy") return FLOPPY;
   if (size === 2) return TWO;
   if (size === 3) return THREE;
   return size === 4 ? [...BIG, PARITY] : BIG;
@@ -48,12 +55,20 @@ export function lessonsFor(size: number): Lesson[] {
 export const lessonMoves = (lesson: Lesson) => lesson.algorithm.split(" ");
 
 /** Thế tập: vàng ở trên (theo cách học phổ biến), áp công thức đảo ngược. */
-export function lessonState(size: number, lesson: Lesson): number[] {
+export function lessonState(size: number, lesson: Lesson, kind: CubeKind = "cube"): number[] {
+  const undo = lessonMoves(lesson).reverse().map(invertMove);
+
+  if (kind === "floppy") {
+    const floppy = new Floppy();
+    floppy.applySequence(undo);
+    return floppy.getState();
+  }
+
   const flip = ROTATIONS.find(
     ([x, y]) => x.join() === "1,0,0" && y.join() === "0,-1,0"
   )!;
   const cube = new CubeNxN(size);
   cube.setState(rotateState(cube.getState(), size, flip));
-  cube.applySequence(lessonMoves(lesson).reverse().map(invertMove));
+  cube.applySequence(undo);
   return cube.getState();
 }

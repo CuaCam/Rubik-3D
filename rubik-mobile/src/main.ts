@@ -60,6 +60,8 @@ function refreshControls(): void {
   for (const id of ["btn-scramble", "btn-reset", "btn-manual", "btn-hint"]) {
     byId<HTMLButtonElement>(id).disabled = autoPlaying;
   }
+  // Mirror cube không phân biệt mảnh bằng màu nên không nhập màu được.
+  if (session.cube.kind === "mirror") byId<HTMLButtonElement>("btn-manual").disabled = true;
   btnHint.setAttribute("aria-pressed", String(hintEnabled));
   byId("solve-actions").hidden = !(hintEnabled || lesson) || suggested.length === 0;
   btnAuto.textContent = t(autoPlaying ? "Dừng" : lesson ? "Làm mẫu" : "Tự giải");
@@ -140,7 +142,7 @@ async function updateGuide(): Promise<void> {
   refreshControls();
 
   try {
-    const moves = await solver.solve(session.cube.size, session.cube.getState());
+    const moves = await solver.solve(session.cube.size, session.cube.getState(), session.cube.kind);
     if (version !== solveVersion) return;
     suggested = moves;
     showRemaining();
@@ -232,7 +234,7 @@ function startLesson(next: Lesson): void {
   if (view.isAnimating) return;
   hintEnabled = false;
   autoPlaying = false;
-  replaceState(() => session.cube.setState(lessonState(session.cube.size, next)));
+  replaceState(() => session.cube.setState(lessonState(session.cube.size, next, session.cube.kind)));
   view.resetView();
   lesson = next;
   offTrack = false;
@@ -346,7 +348,7 @@ byId("btn-learn").onclick = () => {
   if (view.isAnimating) return;
   autoPlaying = false;
   refreshControls();
-  learnDialog.open(session.cube.size);
+  learnDialog.open(session.cube, session.definition.name);
 };
 
 const manualEditor = createManualEditor((state, solveAfter) => {
@@ -370,7 +372,7 @@ byId("btn-reset").onclick = () => {
 btnManual.onclick = () => {
   if (view.isAnimating) return;
   autoPlaying = false;
-  manualEditor.open(session.cube.size, session.cube.getState());
+  manualEditor.open(session.cube, session.definition.name, session.definition.create().getState());
 };
 btnAuto.onclick = () => void startAutoSolve();
 const picker = createPuzzlePicker((id) => selectPuzzle(id));
