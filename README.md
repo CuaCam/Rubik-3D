@@ -1,6 +1,6 @@
 # Rubik 3D
 
-Rubik 2x2 đến 5x5 trên web và điện thoại (Vite + TypeScript + Three.js + Capacitor).
+Rubik 2x2 đến 7x7 trên web và điện thoại (Vite + TypeScript + Three.js + Capacitor).
 
 ## Chạy thử
 
@@ -14,19 +14,24 @@ npm run build
 
 ## Điều khiển
 
-- Chọn loại khối: nút ở góc trên (2x2 đến 5x5).
+- Chọn loại khối: nút ở góc trên (2x2 đến 7x7).
 - Vuốt trên khối: xoay lớp, kể cả lớp giữa 3x3 (M, E, S). Kéo vùng trống: xoay cả khối.
 - Chụm / mở hai ngón (hoặc lăn chuột): đổi kích thước, 60% – 150%.
 - Hoàn tác / làm lại: nút trên thanh công cụ, Ctrl+Z / Ctrl+Y.
 - Nút Cài đặt ở góc trên: âm thanh, tiết kiệm pin (tối đa 30fps, giảm độ nét).
   Thêm tuỳ chọn mới trong `src/core/Settings.ts`.
-- Gợi ý, tự giải và nhập màu: cả 2x2 đến 5x5.
+- Gợi ý, tự giải và nhập màu: cả 2x2 đến 7x7.
+
+- Nút Học: bài tập theo từng bước (`src/learn/lessons.ts`).
+- Cài đặt thêm: ngôn ngữ Việt/Anh (`src/i18n`), bảng màu, mũi tên chỉ dẫn, rung.
+  Rung không chạy trên iOS Safari; app Android cần quyền `android.permission.VIBRATE`
+  trong `AndroidManifest.xml`.
 
 ## Bộ giải
 
 - 2x2: tối ưu (tối đa 11 nước).
 - 3x3: thuật toán hai pha (cubejs).
-- 4x4, 5x5: góc (và cạnh giữa) → wing → ô giữa bằng chu trình 3 mảnh; lời giải dài vài trăm nước.
+- 4x4 đến 7x7: góc (và cạnh giữa) → wing → ô giữa bằng chu trình 3 mảnh; lời giải dài vài trăm nước.
 
 ## Đóng gói app
 
@@ -55,6 +60,6 @@ npx cap open android
 ## Thêm loại khối
 
 - Đăng ký trong `src/core/PuzzleRegistry.ts`; màn chọn Rubik tự nhóm theo `category`.
-- Khối lập phương khác (tới 7x7) cần thêm bộ giải trong `src/solver/solve.ts`.
+- Khối lập phương khác đã có đủ tới 7x7.
 - Khối khác hình (Pyraminx, Skewb, Megaminx…): cần logic kế thừa `Puzzle`, lớp hiển thị
   và hộp nhập màu riêng. `CubeView` và `PuzzleDefinition.create` hiện chỉ dành cho khối lập phương.

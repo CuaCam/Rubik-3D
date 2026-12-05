@@ -26,26 +26,28 @@ export function validateState(state: number[], size: number): string | null {
 
   if (size === 3) return validate3(state);
 
-  if (size === 5) {
-    const rotation = centerRotation(state, 5);
+  if (size % 2 === 1) {
+    const rotation = centerRotation(state, size);
     if (!rotation) return "Các ô tâm không đúng vị trí so với nhau.";
-    const upright = rotateState(state, 5, rotation);
-    return validate3(outerThree(upright)) ?? validateInner(upright, 5);
+    const upright = rotateState(state, size, rotation);
+    return validate3(outerThree(upright)) ?? validateInner(upright, size);
   }
 
   const corners = readCorners(state, size);
   if (typeof corners === "string") return corners;
 
-  return size === 4 ? validateInner(state, 4) : null;
+  return size >= 4 ? validateInner(state, size) : null;
 }
 
-/** Kiểm tra wing và ô giữa của khối 4x4, 5x5. */
-function validateInner(state: number[], size: 4 | 5): string | null {
+/** Kiểm tra wing và ô giữa của khối từ 4x4. */
+function validateInner(state: number[], size: number): string | null {
   const { wings, centers } = bigModels(size);
-  const pieces = wings.read(state);
 
-  if (new Set(pieces).size !== 24 || pieces.includes(-1)) {
-    return "Các mảnh cạnh bị sai: có mảnh trùng nhau, lật ngược hoặc không tồn tại.";
+  for (const model of wings) {
+    const pieces = model.read(state);
+    if (new Set(pieces).size !== 24 || pieces.includes(-1)) {
+      return "Các mảnh cạnh bị sai: có mảnh trùng nhau, lật ngược hoặc không tồn tại.";
+    }
   }
 
   for (const model of centers) {

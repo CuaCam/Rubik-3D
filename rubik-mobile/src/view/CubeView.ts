@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { FACE_AXES, moveName, parseMove, stickerLayout, type Axis, type CubeNxN } from "../puzzles/cube/CubeNxN";
-import { FACE_COLORS } from "./colors";
+import { FACE_COLORS, FACE_SYMBOLS } from "./colors";
+import { createHintArrows, disposeArrows } from "./hintArrows";
 
 export const MIN_ZOOM = 0.6;
 export const MAX_ZOOM = 1.5;
@@ -25,6 +26,9 @@ export class CubeView {
   private stickers: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>[] = [];
   private cube!: CubeNxN;
   private zoom = 1;
+  private arrows: THREE.Group | null = null;
+  private arrowMove: string | null = null;
+  private symbolTextures = new Map<string, THREE.Texture>();
   private frameRequested = false;
   private powerSave = false;
   private lastRenderTime = 0;
@@ -51,6 +55,7 @@ export class CubeView {
   }
 
   public setCube(cube: CubeNxN): void {
+    this.showHint(null);
     this.cube = cube;
     this.clear();
 
@@ -110,9 +115,46 @@ export class CubeView {
   /** Tô lại màu theo trạng thái logic. */
   public sync(): void {
     this.cube.getState().forEach((color, i) => {
-      this.stickers[i].material.color.set(FACE_COLORS[color]);
+      const material = this.stickers[i].material;
+      material.color.set(FACE_COLORS[color]);
+      const map = FACE_SYMBOLS[color] ? this.symbolTexture(FACE_SYMBOLS[color]) : null;
+      if (material.map !== map) {
+        material.map = map;
+        material.needsUpdate = true;
+      }
     });
     this.requestRender();
+  }
+
+  /** Hiện mũi tên cho một nước đi, null để ẩn. */
+  public showHint(move: string | null): void {
+    if (move === this.arrowMove) return;
+    this.arrowMove = move;
+    if (this.arrows) disposeArrows(this.arrows);
+    this.arrows = move ? createHintArrows(move, this.cube.size) : null;
+    if (this.arrows) this.root.add(this.arrows);
+    this.requestRender();
+  }
+
+  private symbolTexture(symbol: string): THREE.Texture {
+    let texture = this.symbolTextures.get(symbol);
+    if (!texture) {
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 128;
+      const context = canvas.getContext("2d")!;
+      context.fillStyle = "#fff";
+      context.fillRect(0, 0, 128, 128);
+      // Ký hiệu xám đậm, nhân với màu ô nên luôn tương phản.
+      context.fillStyle = "#333";
+      context.font = "68px sans-serif";
+      context.textAlign = "center";
+      context.textBaseline = "middle";
+      context.fillText(symbol, 64, 68);
+      texture = new THREE.CanvasTexture(canvas);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      this.symbolTextures.set(symbol, texture);
+    }
+    return texture;
   }
 
   /** Chạy hiệu ứng xoay lớp; trạng thái logic được cập nhật khi xong. */
@@ -122,6 +164,7 @@ export class CubeView {
       (c) => (c.userData.home as THREE.Vector3).getComponent(axis) === layer
     );
 
+    this.showHint(null);
     selected.forEach((c) => this.pivot.add(c));
     this.isAnimating = true;
 

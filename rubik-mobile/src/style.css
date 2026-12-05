@@ -56,7 +56,7 @@ h1 span {
 
 .header-actions { display: flex; gap: 8px; }
 
-#btn-settings {
+.icon-button {
   display: grid;
   place-items: center;
   width: 42px;
@@ -68,7 +68,7 @@ h1 span {
   color: var(--text);
 }
 
-#btn-settings svg {
+.icon-button svg {
   width: 22px;
   height: 22px;
   fill: none;
@@ -343,6 +343,40 @@ dialog p { color: var(--muted); font-size: 13px; line-height: 1.5; }
 .setting input:checked { background: var(--accent); }
 .setting input:checked::after { translate: 20px 0; }
 .setting input:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
+
+.setting select {
+  min-height: 38px;
+  max-width: 55%;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: #232a42;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}
+
+#settings-list .setting:last-child { border-bottom: 0; }
+
+#learn-list { display: grid; gap: 8px; }
+
+.lesson {
+  display: grid;
+  gap: 5px;
+  padding: 12px 14px;
+  text-align: left;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.lesson small { color: var(--muted); font-weight: 400; line-height: 1.4; }
+.lesson code { color: var(--accent-2); font-size: 13px; }
+
+.cell { color: rgba(0, 0, 0, 0.75); font-size: 11px; line-height: 1; overflow: hidden; }
+
+@media (max-width: 380px) { h1 { font-size: 16px; } .header-actions { gap: 5px; } }
 
 /* Điện thoại nằm ngang */
 @media (orientation: landscape) and (max-height: 520px) {

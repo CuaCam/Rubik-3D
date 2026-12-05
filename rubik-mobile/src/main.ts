@@ -9,6 +9,11 @@ import { createManualEditor } from "./ui/manualEditor";
 import { createPuzzlePicker } from "./ui/puzzlePicker";
 import { createSettingsDialog } from "./ui/settingsDialog";
 import { CubeView } from "./view/CubeView";
+import { usePalette } from "./view/colors";
+import { setLanguage, localizePage, t, translateMessage } from "./i18n/i18n";
+import { lessonMoves, lessonState, type Lesson } from "./learn/lessons";
+import { advance, recover } from "./learn/progress";
+import { createLearnDialog } from "./ui/learnDialog";
 import { attachGestures } from "./view/gestures";
 
 const byId = <T extends HTMLElement = HTMLElement>(id: string) =>
@@ -37,6 +42,9 @@ const settings = new Settings(browserStorage());
 const sounds = new SoundEffects(settings.get("sound"));
 
 let hintEnabled = false;
+/** Bài đang học; khi đó `suggested` là phần công thức còn lại. */
+let lesson: Lesson | null = null;
+let offTrack = false;
 let suggested: string[] = [];
 let solveVersion = 0;
 let autoPlaying = false;
@@ -53,9 +61,12 @@ function refreshControls(): void {
     byId<HTMLButtonElement>(id).disabled = autoPlaying;
   }
   btnHint.setAttribute("aria-pressed", String(hintEnabled));
-  byId("solve-actions").hidden = !hintEnabled || suggested.length === 0;
-  btnAuto.textContent = autoPlaying ? "Dừng" : "Tự giải";
-  btnNext.textContent = suggested.length ? `Nước tiếp theo: ${suggested[0]}` : "";
+  byId("solve-actions").hidden = !(hintEnabled || lesson) || suggested.length === 0;
+  btnAuto.textContent = t(autoPlaying ? "Dừng" : lesson ? "Làm mẫu" : "Tự giải");
+  btnNext.textContent = suggested.length ? t("Nước tiếp theo: {move}", { move: suggested[0] }) : "";
+  view.showHint(
+    settings.get("arrows") && !view.isAnimating && !autoPlaying ? suggested[0] ?? null : null
+  );
   btnNext.disabled = view.isAnimating || autoPlaying;
 
   byId("moves").replaceChildren(
@@ -67,23 +78,49 @@ function refreshControls(): void {
   );
 }
 
-function setMessage(title: string, text: string): void {
+/** Giữ lại thông điệp để vẽ lại được khi đổi ngôn ngữ. */
+let message: () => [string, string] = () => ["", ""];
+
+function setMessage(next: () => [string, string]): void {
+  message = next;
+  renderMessage();
+}
+
+function renderMessage(): void {
+  const [title, text] = message();
   byId("status-title").textContent = title;
   byId("status-text").textContent = text;
 }
 
 function showFreeMessage(): void {
-  setMessage(
-    session.cube.isSolved() ? "Đã giải xong" : "Chế độ tự do",
-    "Vuốt trên khối để xoay lớp, kéo vùng trống để xoay cả khối, chụm hai ngón để đổi kích thước."
-  );
+  const solved = session.cube.isSolved();
+  setMessage(() => [
+    t(solved ? "Đã giải xong" : "Chế độ tự do"),
+    t("Vuốt trên khối để xoay lớp, kéo vùng trống để xoay cả khối, chụm hai ngón để đổi kích thước."),
+  ]);
 }
 
 function showRemaining(): void {
-  setMessage(
-    suggested.length ? "Lời giải" : "Đã giải xong",
-    suggested.length ? `Còn ${suggested.length} nước.` : "Bạn đã đi hết lời giải."
-  );
+  const count = suggested.length;
+  const current = lesson;
+  const wrong = offTrack;
+
+  if (current) {
+    setMessage(() => [
+      count ? t(current.title) : t("Hoàn thành bài học"),
+      !count
+        ? t("Mở mục Học để chọn bài tiếp theo.")
+        : wrong
+          ? t("Chưa đúng. Làm theo mũi tên để quay lại.")
+          : `${t(current.text)} ${t("Còn {n} nước.", { n: count })}`,
+    ]);
+    return;
+  }
+
+  setMessage(() => [
+    t(count ? "Lời giải" : "Đã giải xong"),
+    count ? t("Còn {n} nước.", { n: count }) : t("Bạn đã đi hết lời giải."),
+  ]);
 }
 
 /** Gọi mỗi khi trạng thái khối đổi ngoài chuỗi gợi ý. */
@@ -91,6 +128,7 @@ async function updateGuide(): Promise<void> {
   const version = ++solveVersion;
   suggested = [];
   autoPlaying = false;
+  lesson = null;
 
   if (!hintEnabled) {
     showFreeMessage();
@@ -98,7 +136,7 @@ async function updateGuide(): Promise<void> {
     return;
   }
 
-  setMessage("Đang tìm lời giải…", "Lần đầu có thể mất vài giây.");
+  setMessage(() => [t("Đang tìm lời giải…"), t("Lần đầu có thể mất vài giây.")]);
   refreshControls();
 
   try {
@@ -106,13 +144,11 @@ async function updateGuide(): Promise<void> {
     if (version !== solveVersion) return;
     suggested = moves;
     showRemaining();
-    if (!moves.length) setMessage("Đã giải xong", "Khối đã ở trạng thái hoàn chỉnh.");
+    if (!moves.length) setMessage(() => [t("Đã giải xong"), t("Khối đã ở trạng thái hoàn chỉnh.")]);
   } catch (error) {
     if (version !== solveVersion) return;
-    setMessage(
-      "Không thể giải",
-      error instanceof Error ? error.message : "Đã xảy ra lỗi không xác định."
-    );
+    const reason = error instanceof Error ? error.message : "Đã xảy ra lỗi không xác định.";
+    setMessage(() => [t("Không thể giải"), translateMessage(reason)]);
   }
 
   refreshControls();
@@ -140,7 +176,7 @@ async function startAutoSolve(): Promise<void> {
   }
   if (view.isAnimating) return;
 
-  if (!hintEnabled || !suggested.length) {
+  if (!(lesson && suggested.length) && (!hintEnabled || !suggested.length)) {
     hintEnabled = true;
     const pending = updateGuide();
     const version = solveVersion;
@@ -156,25 +192,53 @@ async function startAutoSolve(): Promise<void> {
 async function turn(move: string, duration?: number): Promise<void> {
   const done = view.animateMove(move, duration);
   sounds.turn();
+  if (!autoPlaying) vibrate(12);
   refreshControls();
   await done;
-  if (session.cube.isSolved()) sounds.solved();
+  if (session.cube.isSolved()) {
+    sounds.solved();
+    vibrate([30, 60, 30]);
+  }
+}
+
+function vibrate(pattern: number | number[]): void {
+  if (settings.get("vibration")) navigator.vibrate?.(pattern);
 }
 
 async function userMove(move: string, duration?: number): Promise<void> {
   if (view.isAnimating) return;
-  const following = hintEnabled && suggested[0] === move;
-  if (!following) solveVersion++;
+  const guided = hintEnabled || lesson !== null;
+  const progressed = guided ? advance(suggested, move) : null;
+  if (!progressed) solveVersion++;
   session.history.push({ kind: "move", move });
   await turn(move, duration);
 
-  if (following) {
-    suggested.shift();
+  if (progressed) {
+    suggested = progressed;
+    offTrack = false;
+    showRemaining();
+    refreshControls();
+  } else if (lesson && suggested.length) {
+    suggested = recover(suggested, move);
+    offTrack = true;
     showRemaining();
     refreshControls();
   } else {
     await updateGuide();
   }
+}
+
+function startLesson(next: Lesson): void {
+  if (view.isAnimating) return;
+  hintEnabled = false;
+  autoPlaying = false;
+  replaceState(() => session.cube.setState(lessonState(session.cube.size, next)));
+  view.resetView();
+  lesson = next;
+  offTrack = false;
+  suggested = lessonMoves(next);
+  showRemaining();
+  refreshControls();
 }
 
 /** Thay cả trạng thái và ghi vào lịch sử để hoàn tác được. */
@@ -197,6 +261,7 @@ async function travel(direction: "undo" | "redo"): Promise<void> {
   solveVersion++;
   suggested = [];
   autoPlaying = false;
+  lesson = null;
 
   if (entry.kind === "move") {
     await turn(direction === "undo" ? invertMove(entry.move) : entry.move);
@@ -243,13 +308,30 @@ attachGestures(view, (move) => void userMove(move), (zoom) =>
 
 // ---------- Cài đặt ----------
 
+function applyLanguage(): void {
+  setLanguage(settings.get("language"));
+  localizePage();
+}
+
 view.setPowerSave(settings.get("powerSave"));
-settings.onChange((key, value) => {
-  if (key === "powerSave") view.setPowerSave(value);
+usePalette(settings.get("palette"));
+applyLanguage();
+settings.onChange((key) => {
+  if (key === "powerSave") view.setPowerSave(settings.get("powerSave"));
   if (key === "sound") {
-    sounds.enabled = value;
+    sounds.enabled = settings.get("sound");
     sounds.turn();
   }
+  if (key === "vibration") vibrate(30);
+  if (key === "palette") {
+    usePalette(settings.get("palette"));
+    view.sync();
+  }
+  if (key === "language") {
+    applyLanguage();
+    renderMessage();
+  }
+  refreshControls();
 });
 
 const settingsDialog = createSettingsDialog(settings);
@@ -257,6 +339,14 @@ byId("btn-settings").onclick = () => {
   autoPlaying = false;
   refreshControls();
   settingsDialog.open();
+};
+
+const learnDialog = createLearnDialog(startLesson);
+byId("btn-learn").onclick = () => {
+  if (view.isAnimating) return;
+  autoPlaying = false;
+  refreshControls();
+  learnDialog.open(session.cube.size);
 };
 
 const manualEditor = createManualEditor((state, solveAfter) => {

@@ -1,4 +1,5 @@
 import { PuzzleRegistry, type PuzzleDefinition } from "../core/PuzzleRegistry";
+import { t } from "../i18n/i18n";
 import { FACE_COLORS } from "../view/colors";
 
 /** Hình xem trước: một mặt khối với đúng số ô. */
@@ -36,7 +37,7 @@ export function createPuzzlePicker(onSelect: (id: string) => void) {
       list.replaceChildren(
         ...[...groups].flatMap(([category, puzzles]) => {
           const title = document.createElement("h3");
-          title.textContent = category;
+          title.textContent = t(category);
           const grid = document.createElement("div");
           grid.className = "puzzle-grid";
 
@@ -50,7 +51,7 @@ export function createPuzzlePicker(onSelect: (id: string) => void) {
               const name = document.createElement("strong");
               name.textContent = p.name;
               const text = document.createElement("small");
-              text.textContent = p.description;
+              text.textContent = t(p.description);
               card.append(preview(p), name, text);
               card.onclick = () => {
                 dialog.close();

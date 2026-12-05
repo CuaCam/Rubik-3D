@@ -1,6 +1,7 @@
 import { CubeNxN } from "../puzzles/cube/CubeNxN";
 import { validateState } from "../puzzles/cube/validate";
-import { COLOR_NAMES, FACE_COLORS } from "../view/colors";
+import { t, translateMessage } from "../i18n/i18n";
+import { COLOR_NAMES, FACE_COLORS, FACE_SYMBOLS } from "../view/colors";
 
 const FACE_TITLES = [
   "U · Trên", "R · Phải", "F · Trước", "D · Dưới", "L · Trái", "B · Sau",
@@ -25,9 +26,9 @@ export function createManualEditor(onApply: (state: number[], solveAfter: boolea
         button.type = "button";
         button.className = "swatch";
         button.style.background = color;
-        button.textContent = String(counts[index]);
+        button.textContent = `${FACE_SYMBOLS[index]}${counts[index]}`;
         button.classList.toggle("wrong", counts[index] !== area);
-        button.setAttribute("aria-label", `${COLOR_NAMES[index]}: ${counts[index]} trên ${area} ô`);
+        button.setAttribute("aria-label", `${t(COLOR_NAMES[index])}: ${counts[index]}/${area}`);
         button.setAttribute("aria-pressed", String(index === selected));
         button.onclick = () => { selected = index; render(); };
         return button;
@@ -39,7 +40,7 @@ export function createManualEditor(onApply: (state: number[], solveAfter: boolea
         const box = document.createElement("div");
         box.className = "face";
         const label = document.createElement("div");
-        label.textContent = title;
+        label.textContent = t(title);
         const cells = document.createElement("div");
         cells.className = "cells";
         cells.style.gridTemplateColumns = `repeat(${size}, 1fr)`;
@@ -52,7 +53,8 @@ export function createManualEditor(onApply: (state: number[], solveAfter: boolea
           cell.style.background = FACE_COLORS[state[index]];
           // Ô tâm của khối lẻ xác định màu của mặt.
           cell.disabled = size % 2 === 1 && i === (area - 1) / 2;
-          cell.setAttribute("aria-label", `${title}, ô ${i + 1}: ${COLOR_NAMES[state[index]]}`);
+          cell.textContent = FACE_SYMBOLS[state[index]];
+          cell.setAttribute("aria-label", `${t(title)} ${i + 1}: ${t(COLOR_NAMES[state[index]])}`);
           cell.onclick = () => { state[index] = selected; status.textContent = ""; render(); };
           cells.appendChild(cell);
         }
@@ -66,7 +68,7 @@ export function createManualEditor(onApply: (state: number[], solveAfter: boolea
   function apply(solveAfter: boolean): void {
     const error = validateState(state, size);
     if (error) {
-      status.textContent = error;
+      status.textContent = translateMessage(error);
       return;
     }
     dialog.close();
@@ -83,7 +85,7 @@ export function createManualEditor(onApply: (state: number[], solveAfter: boolea
       size = cubeSize;
       state = [...current];
       status.textContent = "";
-      byId("manual-title").textContent = `Nhập màu khối ${size}×${size}`;
+      byId("manual-title").textContent = t("Nhập màu khối {n}", { n: `${size}×${size}` });
       render();
       dialog.showModal();
     },

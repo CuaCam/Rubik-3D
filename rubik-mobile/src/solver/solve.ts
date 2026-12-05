@@ -9,6 +9,8 @@ const SOLVERS: Record<number, (state: number[]) => string[]> = {
   3: solve3x3,
   4: (state) => solveBig(4, state),
   5: (state) => solveBig(5, state),
+  6: (state) => solveBig(6, state),
+  7: (state) => solveBig(7, state),
 };
 
 export function solve(size: number, state: number[]): string[] {
