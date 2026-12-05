@@ -1,60 +1,12 @@
-import { Puzzle } from "../../core/Puzzle";
+import { CubeNxN, FACES, stickerLayout, type Vec3 } from "../cube/CubeNxN";
 
-export class Cube3x3 extends Puzzle {
-  public readonly name = "Cube 3x3";
-
+export class Cube3x3 extends CubeNxN {
   constructor() {
-    super(Cube3x3.createSolvedState());
-
-    this.permutations = {
-      U: this.buildU(),
-      R: this.buildR(),
-      F: this.buildF(),
-      D: this.buildD(),
-      L: this.buildL(),
-      B: this.buildB(),
-    };
+    super(3);
   }
 
   public static createSolvedState(): number[] {
-    const arr: number[] = [];
-
-    for (let face = 0; face < 6; face++) {
-      for (let i = 0; i < 9; i++) {
-        arr.push(face);
-      }
-    }
-
-    return arr;
-  }
-
-  public reset(): void {
-    this.state = Cube3x3.createSolvedState();
-  }
-
-  public isSolved(): boolean {
-    for (let face = 0; face < 6; face++) {
-      const centerColor = this.state[face * 9 + 4];
-
-      for (let i = 0; i < 9; i++) {
-        if (this.state[face * 9 + i] !== centerColor) {
-          return false;
-        }
-      }
-    }
-
-    return true;
-  }
-
-  public getAvailableMoves(): string[] {
-    return [
-      "U", "U'", "U2",
-      "R", "R'", "R2",
-      "F", "F'", "F2",
-      "D", "D'", "D2",
-      "L", "L'", "L2",
-      "B", "B'", "B2",
-    ];
+    return CubeNxN.solvedState(3);
   }
 
   /**
@@ -62,6 +14,7 @@ export class Cube3x3 extends Puzzle {
    * - Phải có đúng 54 ô.
    * - Mỗi màu phải xuất hiện đúng 9 lần.
    * - Màu trung tâm phải đúng theo quy ước U R F D L B.
+   * - Trạng thái phải lắp được trên khối thật (giải được).
    */
   public static validateState(state: number[]): string | null {
     if (state.length !== 54) {
@@ -80,22 +33,20 @@ export class Cube3x3 extends Puzzle {
 
     for (let i = 0; i < 6; i++) {
       if (counts[i] !== 9) {
-        return `Màu ${"URFDLB"[i]} đang có ${counts[i]} ô, cần đúng 9 ô.`;
+        return `Màu ${FACES[i]} đang có ${counts[i]} ô, cần đúng 9 ô.`;
       }
     }
 
     for (let face = 0; face < 6; face++) {
       if (state[face * 9 + 4] !== face) {
-        return `Màu trung tâm mặt ${"URFDLB"[face]} không đúng.`;
+        return `Màu trung tâm mặt ${FACES[face]} không đúng.`;
       }
     }
 
-    return null;
+    return checkSolvable(state);
   }
 
-  /**
-   * Chuyển trạng thái 54 ô thành chuỗi URFDLB.
-   */
+  /** Chuyển trạng thái 54 ô thành chuỗi URFDLB. */
   public static stateToFacelets(state: number[]): string {
     const error = Cube3x3.validateState(state);
 
@@ -103,134 +54,91 @@ export class Cube3x3 extends Puzzle {
       throw new Error(error);
     }
 
-    const letters = "URFDLB";
+    return state.map((color) => FACES[color]).join("");
+  }
+}
 
-    return state.map((color) => letters[color]).join("");
+/** Gom các ô màu theo mảnh (cạnh có 2 ô, góc có 3 ô). */
+function piecesWithStickers(count: 2 | 3): number[][] {
+  const groups = new Map<string, { position: Vec3; indices: number[] }>();
+
+  stickerLayout(3).forEach(({ position }, index) => {
+    const key = position.join(",");
+    const group = groups.get(key) ?? { position, indices: [] };
+    group.indices.push(index);
+    groups.set(key, group);
+  });
+
+  return [...groups.values()]
+    .filter((g) => g.indices.length === count)
+    .map(({ position: [x, y, z], indices }) => {
+      // Ô chuẩn đứng đầu: mặt U/D, nếu không có thì F/B.
+      const rank = (i: number) => [0, 2, 1, 0, 2, 1][Math.floor(i / 9)];
+      const sorted = [...indices].sort((a, b) => rank(a) - rank(b));
+
+      // Góc: sắp hai ô còn lại theo cùng một chiều quay.
+      if (count === 3) {
+        const axisOf = (i: number) => [1, 0, 2, 1, 0, 2][Math.floor(i / 9)];
+        const wantSecond = x * y * z > 0 ? 0 : 2;
+        if (axisOf(sorted[1]) !== wantSecond) {
+          [sorted[1], sorted[2]] = [sorted[2], sorted[1]];
+        }
+      }
+
+      return sorted;
+    });
+}
+
+function permutationIsOdd(p: number[]): boolean {
+  let inversions = 0;
+
+  for (let i = 0; i < p.length; i++) {
+    for (let j = i + 1; j < p.length; j++) {
+      if (p[i] > p[j]) inversions++;
+    }
   }
 
-  private buildU(): number[] {
-    const p = Array.from({ length: 54 }, (_, i) => i);
+  return inversions % 2 === 1;
+}
 
-    const faceMap: Record<number, number> = {
-      0: 6, 1: 3, 2: 0,
-      3: 7,       5: 1,
-      6: 8, 7: 5, 8: 2,
-    };
+function checkSolvable(state: number[]): string | null {
+  const parities: boolean[] = [];
 
-    for (const [dst, src] of Object.entries(faceMap)) {
-      p[Number(dst)] = src;
+  for (const [count, label] of [[3, "góc"], [2, "cạnh"]] as const) {
+    const slots = piecesWithStickers(count);
+    const homes = slots.map((s) => s.map((i) => Math.floor(i / 9)));
+    const order: number[] = [];
+    let twist = 0;
+
+    for (const slot of slots) {
+      const colors = slot.map((i) => state[i]);
+      let found = -1;
+      let turn = 0;
+
+      homes.forEach((home, piece) => {
+        for (let r = 0; r < count; r++) {
+          if (home.every((c, k) => colors[(k + r) % count] === c)) {
+            found = piece;
+            turn = r;
+          }
+        }
+      });
+
+      if (found < 0) return `Có mảnh ${label} mang tổ hợp màu không tồn tại.`;
+      if (order.includes(found)) return `Có hai mảnh ${label} giống nhau.`;
+
+      order.push(found);
+      twist += turn;
     }
 
-    p[18] = 9;  p[19] = 10; p[20] = 11;
-    p[9]  = 45; p[10] = 46; p[11] = 47;
-    p[45] = 36; p[46] = 37; p[47] = 38;
-    p[36] = 18; p[37] = 19; p[38] = 20;
-
-    return p;
-  }
-
-  private buildR(): number[] {
-    const p = Array.from({ length: 54 }, (_, i) => i);
-
-    const faceMap: Record<number, number> = {
-      9: 15, 10: 12, 11: 9,
-      12: 16,        14: 10,
-      15: 17, 16: 14, 17: 11,
-    };
-
-    for (const [dst, src] of Object.entries(faceMap)) {
-      p[Number(dst)] = src;
+    if (twist % count !== 0) {
+      return `Có mảnh ${label} bị xoay sai, khối này không thể giải được.`;
     }
 
-    p[2]  = 20; p[5]  = 23; p[8]  = 26;
-    p[20] = 29; p[23] = 32; p[26] = 35;
-    p[29] = 51; p[32] = 48; p[35] = 45;
-    p[51] = 2;  p[48] = 5;  p[45] = 8;
-
-    return p;
+    parities.push(permutationIsOdd(order));
   }
 
-  private buildF(): number[] {
-    const p = Array.from({ length: 54 }, (_, i) => i);
-
-    const faceMap: Record<number, number> = {
-      18: 24, 19: 21, 20: 18,
-      21: 25,         23: 19,
-      24: 26, 25: 23, 26: 20,
-    };
-
-    for (const [dst, src] of Object.entries(faceMap)) {
-      p[Number(dst)] = src;
-    }
-
-    p[6]  = 44; p[7]  = 41; p[8]  = 38;
-    p[38] = 27; p[41] = 28; p[44] = 29;
-    p[27] = 15; p[28] = 12; p[29] = 9;
-    p[9]  = 6;  p[12] = 7;  p[15] = 8;
-
-    return p;
-  }
-
-  private buildD(): number[] {
-    const p = Array.from({ length: 54 }, (_, i) => i);
-
-    const faceMap: Record<number, number> = {
-      27: 33, 28: 30, 29: 27,
-      30: 34,        32: 28,
-      33: 35, 34: 32, 35: 29,
-    };
-
-    for (const [dst, src] of Object.entries(faceMap)) {
-      p[Number(dst)] = src;
-    }
-
-    p[24] = 42; p[25] = 43; p[26] = 44;
-    p[42] = 51; p[43] = 52; p[44] = 53;
-    p[51] = 15; p[52] = 16; p[53] = 17;
-    p[15] = 24; p[16] = 25; p[17] = 26;
-
-    return p;
-  }
-
-  private buildL(): number[] {
-    const p = Array.from({ length: 54 }, (_, i) => i);
-
-    const faceMap: Record<number, number> = {
-      36: 42, 37: 39, 38: 36,
-      39: 43,        41: 37,
-      42: 44, 43: 41, 44: 38,
-    };
-
-    for (const [dst, src] of Object.entries(faceMap)) {
-      p[Number(dst)] = src;
-    }
-
-    p[0]  = 53; p[3]  = 50; p[6]  = 47;
-    p[53] = 27; p[50] = 30; p[47] = 33;
-    p[27] = 18; p[30] = 21; p[33] = 24;
-    p[18] = 0;  p[21] = 3;  p[24] = 6;
-
-    return p;
-  }
-
-  private buildB(): number[] {
-    const p = Array.from({ length: 54 }, (_, i) => i);
-
-    const faceMap: Record<number, number> = {
-      45: 51, 46: 48, 47: 45,
-      48: 52,        50: 46,
-      51: 53, 52: 50, 53: 47,
-    };
-
-    for (const [dst, src] of Object.entries(faceMap)) {
-      p[Number(dst)] = src;
-    }
-
-    p[0]  = 11; p[1]  = 14; p[2]  = 17;
-    p[11] = 35; p[14] = 34; p[17] = 33;
-    p[35] = 42; p[34] = 39; p[33] = 36;
-    p[42] = 0;  p[39] = 1;  p[36] = 2;
-
-    return p;
-  }
+  return parities[0] === parities[1]
+    ? null
+    : "Có hai mảnh bị đổi chỗ, khối này không thể giải được.";
 }
