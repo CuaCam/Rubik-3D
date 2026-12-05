@@ -96,13 +96,16 @@ export abstract class Puzzle {
       throw new Error("Scramble steps must be a non-negative integer.");
     }
 
-    const moves = this.getAvailableMoves();
+    const moves = this.getScrambleMoves();
     const sequence: string[] = [];
-    let previousFace = "";
+    let previousLayer = "";
+
+    // "2R'" -> "2R": không xoay cùng một lớp hai lần liên tiếp.
+    const layerOf = (move: string) => move.replace(/['2]$/, "");
 
     for (let i = 0; i < steps; i++) {
       const available = moves.filter(
-        move => move[0] !== previousFace
+        move => layerOf(move) !== previousLayer
       );
 
       const move =
@@ -110,10 +113,14 @@ export abstract class Puzzle {
 
       this.applyMove(move);
       sequence.push(move);
-      previousFace = move[0];
+      previousLayer = layerOf(move);
     }
 
     return sequence;
+  }
+
+  protected getScrambleMoves(): string[] {
+    return this.getAvailableMoves();
   }
 
   public abstract reset(): void;

@@ -1,0 +1,91 @@
+import { CubeNxN } from "../puzzles/cube/CubeNxN";
+import { validateState } from "../puzzles/cube/validate";
+import { COLOR_NAMES, FACE_COLORS } from "../view/colors";
+
+const FACE_TITLES = [
+  "U · Trên", "R · Phải", "F · Trước", "D · Dưới", "L · Trái", "B · Sau",
+];
+
+const byId = (id: string) => document.getElementById(id)!;
+
+export function createManualEditor(onApply: (state: number[], solveAfter: boolean) => void) {
+  const dialog = byId("manual-dialog") as HTMLDialogElement;
+  const status = byId("manual-status");
+  let size = 3;
+  let state: number[] = [];
+  let selected = 0;
+
+  function render(): void {
+    const area = size * size;
+    const counts = FACE_COLORS.map((_, c) => state.filter((v) => v === c).length);
+
+    byId("color-palette").replaceChildren(
+      ...FACE_COLORS.map((color, index) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "swatch";
+        button.style.background = color;
+        button.textContent = String(counts[index]);
+        button.classList.toggle("wrong", counts[index] !== area);
+        button.setAttribute("aria-label", `${COLOR_NAMES[index]}: ${counts[index]} trên ${area} ô`);
+        button.setAttribute("aria-pressed", String(index === selected));
+        button.onclick = () => { selected = index; render(); };
+        return button;
+      })
+    );
+
+    byId("faces-grid").replaceChildren(
+      ...FACE_TITLES.map((title, face) => {
+        const box = document.createElement("div");
+        box.className = "face";
+        const label = document.createElement("div");
+        label.textContent = title;
+        const cells = document.createElement("div");
+        cells.className = "cells";
+        cells.style.gridTemplateColumns = `repeat(${size}, 1fr)`;
+
+        for (let i = 0; i < area; i++) {
+          const index = face * area + i;
+          const cell = document.createElement("button");
+          cell.type = "button";
+          cell.className = "cell";
+          cell.style.background = FACE_COLORS[state[index]];
+          // Ô tâm của khối lẻ xác định màu của mặt.
+          cell.disabled = size % 2 === 1 && i === (area - 1) / 2;
+          cell.setAttribute("aria-label", `${title}, ô ${i + 1}: ${COLOR_NAMES[state[index]]}`);
+          cell.onclick = () => { state[index] = selected; status.textContent = ""; render(); };
+          cells.appendChild(cell);
+        }
+
+        box.append(label, cells);
+        return box;
+      })
+    );
+  }
+
+  function apply(solveAfter: boolean): void {
+    const error = validateState(state, size);
+    if (error) {
+      status.textContent = error;
+      return;
+    }
+    dialog.close();
+    onApply([...state], solveAfter);
+  }
+
+  byId("btn-manual-close").onclick = () => dialog.close();
+  byId("btn-manual-solved").onclick = () => { state = CubeNxN.solvedState(size); render(); };
+  byId("btn-load-manual").onclick = () => apply(false);
+  byId("btn-solve-manual").onclick = () => apply(true);
+
+  return {
+    open(cubeSize: number, current: number[]): void {
+      size = cubeSize;
+      state = [...current];
+      status.textContent = "";
+      byId("manual-title").textContent = `Nhập màu khối ${size}×${size}`;
+      render();
+      dialog.showModal();
+    },
+  };
+}

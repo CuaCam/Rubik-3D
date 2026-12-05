@@ -1,11 +1,14 @@
-import { Puzzle } from "./Puzzle";
-import { Cube3x3 } from "../puzzles/cube3x3/Cube3x3";
+import { CubeNxN } from "../puzzles/cube/CubeNxN";
 
 export interface PuzzleDefinition {
   id: string;
   name: string;
   description: string;
-  create: () => Puzzle;
+  /** Nhóm hiển thị trong màn chọn Rubik. */
+  category: string;
+  /** Số nước khi xáo trộn. */
+  scrambleLength: number;
+  create: () => CubeNxN;
 }
 
 export class PuzzleRegistry {
@@ -34,10 +37,19 @@ export class PuzzleRegistry {
   }
 }
 
-// Đăng ký các loại puzzle mặc định.
-PuzzleRegistry.register({
-  id: "cube-3x3",
-  name: "Rubik 3x3",
-  description: "Khối Rubik 3x3 tiêu chuẩn",
-  create: () => new Cube3x3(),
-});
+// Thêm khối mới: đăng ký ở đây, màn chọn Rubik tự cập nhật.
+for (const [size, scrambleLength, description] of [
+  [2, 11, "Bỏ túi · giải tối ưu"],
+  [3, 20, "Tiêu chuẩn · xoay được lớp giữa"],
+  [4, 40, "Rubik's Revenge · lớp trong"],
+  [5, 60, "Professor's Cube · đủ 5 lớp"],
+] as const) {
+  PuzzleRegistry.register({
+    id: `cube-${size}x${size}`,
+    name: `${size}×${size}`,
+    description,
+    category: "Khối lập phương",
+    scrambleLength,
+    create: () => new CubeNxN(size),
+  });
+}
