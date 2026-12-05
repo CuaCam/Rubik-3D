@@ -96,7 +96,7 @@ export abstract class Puzzle {
       throw new Error("Scramble steps must be a non-negative integer.");
     }
 
-    const moves = this.getAvailableMoves();
+    const moves = this.getScrambleMoves();
     const sequence: string[] = [];
     let previousLayer = "";
 
@@ -117,6 +117,10 @@ export abstract class Puzzle {
     }
 
     return sequence;
+  }
+
+  protected getScrambleMoves(): string[] {
+    return this.getAvailableMoves();
   }
 
   public abstract reset(): void;

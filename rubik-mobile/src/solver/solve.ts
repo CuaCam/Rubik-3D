@@ -1,0 +1,18 @@
+/** Điểm vào chung của các bộ giải. Thêm loại khối mới: thêm vào bảng dưới. */
+import { validateState } from "../puzzles/cube/validate";
+import { solve2x2 } from "./solve2x2";
+import { solve3x3 } from "./solve3x3";
+import { solve4x4 } from "./solve4x4";
+
+const SOLVERS: Record<number, (state: number[]) => string[]> = {
+  2: solve2x2,
+  3: solve3x3,
+  4: solve4x4,
+};
+
+export function solve(size: number, state: number[]): string[] {
+  const error = validateState(state, size);
+  if (error) throw new Error(error);
+  if (!SOLVERS[size]) throw new Error("Chưa có bộ giải cho loại khối này.");
+  return SOLVERS[size](state);
+}

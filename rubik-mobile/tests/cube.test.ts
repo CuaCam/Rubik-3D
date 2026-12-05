@@ -4,12 +4,14 @@ import { History, invertMove } from "../src/core/History";
 import { PuzzleRegistry } from "../src/core/PuzzleRegistry";
 import { FACES } from "../src/puzzles/cube/CubeNxN";
 import { Cube3x3 } from "../src/puzzles/cube3x3/Cube3x3";
+import { validateState } from "../src/puzzles/cube/validate";
+import { solve } from "../src/solver/solve";
 
 const facelets = (state: number[]) => state.map((c) => FACES[c]).join("");
 
 describe("Cube 3x3", () => {
   it("mọi nước đi khớp với cubejs", () => {
-    for (const move of new Cube3x3().getAvailableMoves()) {
+    for (const move of new Cube3x3().getAvailableMoves().filter((m) => !/^[MES]/.test(m))) {
       const cube = new Cube3x3();
       cube.applyMove(move);
       const reference = new Cube() as any;
@@ -22,7 +24,7 @@ describe("Cube 3x3", () => {
     for (let i = 0; i < 200; i++) {
       const cube = new Cube3x3();
       cube.scramble(25);
-      expect(Cube3x3.validateState(cube.getState())).toBeNull();
+      expect(validateState(cube.getState(), 3)).toBeNull();
     }
   });
 
@@ -31,7 +33,7 @@ describe("Cube 3x3", () => {
       const s = Cube3x3.createSolvedState();
       const copy = [...s];
       for (const [to, from] of pairs) s[to] = copy[from];
-      return Cube3x3.validateState(s);
+      return validateState(s, 3);
     };
     // lật một cạnh UF
     expect(swap([[7, 19], [19, 7]])).toMatch(/cạnh/);
@@ -75,5 +77,48 @@ describe("History", () => {
     history.undo();
     history.push({ kind: "move", move: "F" });
     expect(history.canRedo).toBe(false);
+  });
+});
+
+describe("lớp giữa 3x3", () => {
+  it("M E S tương đương hai lớp ngoài cộng xoay cả khối", () => {
+    for (const [slice, equivalent] of [["M", "L' R x'"], ["E", "D' U y'"], ["S", "F' B z"]]) {
+      const cube = new Cube3x3();
+      cube.applyMove(slice);
+      const reference = new Cube() as any;
+      reference.move(equivalent);
+      expect(facelets(cube.getState()), slice).toBe(reference.asString());
+    }
+  });
+});
+
+describe.each(PuzzleRegistry.getAll())("bộ giải $id", (definition) => {
+  it("giải được các trạng thái ngẫu nhiên", () => {
+    for (let i = 0; i < 40; i++) {
+      const cube = definition.create();
+      const moves = cube.getAvailableMoves(); // gồm cả lớp giữa
+      for (let k = 0; k < 60; k++) cube.applyMove(moves[Math.floor(Math.random() * moves.length)]);
+      expect(validateState(cube.getState(), cube.size)).toBeNull();
+      const solution = solve(cube.size, cube.getState());
+      cube.applySequence(solution);
+      expect(cube.isSolved()).toBe(true);
+      if (cube.size === 2) expect(solution.length).toBeLessThanOrEqual(11);
+    }
+  }, 120000);
+
+  it("khối đã giải không cần nước nào", () => {
+    const cube = definition.create();
+    expect(solve(cube.size, cube.getState())).toEqual([]);
+  });
+});
+
+describe("nhập sai", () => {
+  it("2x2 và 4x4 từ chối góc bị xoay, cạnh bị lật", () => {
+    for (const size of [2, 4]) {
+      const s = PuzzleRegistry.get(`cube-${size}x${size}`).create().getState();
+      const area = size * size;
+      s[0] = 1; s[area] = 0;
+      expect(validateState(s, size)).not.toBeNull();
+    }
   });
 });

@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { FACE_AXES, parseMove, stickerLayout, type CubeNxN } from "../puzzles/cube/CubeNxN";
+import { FACE_AXES, moveName, parseMove, stickerLayout, type Axis, type CubeNxN } from "../puzzles/cube/CubeNxN";
 import { FACE_COLORS } from "./colors";
 
 export const MIN_ZOOM = 0.6;
@@ -200,18 +200,10 @@ export class CubeView {
     if (!best) return null;
 
     const rotation = hit.normal.clone().cross(best.multiplyScalar(Math.sign(bestDot)));
-    const axis = [0, 1, 2].find((i) => Math.abs(rotation.getComponent(i)) > 0.5)!;
+    const axis = [0, 1, 2].find((i) => Math.abs(rotation.getComponent(i)) > 0.5) as Axis;
     const coordinate = hit.position.getComponent(axis);
 
-    // Lớp giữa của khối lẻ chưa được hỗ trợ.
-    if (coordinate === 0) return null;
-
-    const sign = Math.sign(coordinate);
-    const face = FACE_AXES.findIndex((f) => f.axis === axis && f.sign === sign);
-    const depth = (this.cube.size - 1) / 2 - Math.abs(coordinate) + 1;
-    const clockwise = rotation.getComponent(axis) * sign < 0;
-
-    return `${depth > 1 ? depth : ""}${"URFDLB"[face]}${clockwise ? "" : "'"}`;
+    return moveName(this.cube.size, axis, coordinate, rotation.getComponent(axis));
   }
 
   public orbit(dx: number, dy: number): void {

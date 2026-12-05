@@ -14,10 +14,17 @@ npm run build
 
 ## Điều khiển
 
-- Vuốt trên khối: xoay lớp. Kéo vùng trống: xoay cả khối.
+- Chọn loại khối: nút ở góc trên (2x2, 3x3, 4x4).
+- Vuốt trên khối: xoay lớp, kể cả lớp giữa 3x3 (M, E, S). Kéo vùng trống: xoay cả khối.
 - Chụm / mở hai ngón (hoặc lăn chuột): đổi kích thước, 60% – 150%.
 - Hoàn tác / làm lại: nút trên thanh công cụ, Ctrl+Z / Ctrl+Y.
-- Gợi ý lời giải và nhập màu: hiện chỉ cho 3x3.
+- Gợi ý, tự giải và nhập màu: cả 2x2, 3x3, 4x4.
+
+## Bộ giải
+
+- 2x2: tối ưu (tối đa 11 nước).
+- 3x3: thuật toán hai pha (cubejs).
+- 4x4: góc → cạnh → ô giữa bằng chu trình 3 mảnh; luôn giải được nhưng dài vài trăm nước.
 
 ## Đóng gói app
 
@@ -41,12 +48,11 @@ npx cap open android
 | `src/puzzles` | Logic từng loại khối |
 | `src/view` | Hiển thị 3D và cử chỉ |
 | `src/solver` | Bộ giải chạy trong Web Worker |
-| `src/ui` | Hộp thoại nhập màu |
+| `src/ui` | Màn chọn Rubik, hộp thoại nhập màu |
 
 ## Thêm loại khối
 
-- Khối lập phương (tới 7x7): thêm kích thước vào danh sách cuối `src/core/PuzzleRegistry.ts`.
-  Khối từ 6x6 chạm được tới lớp thứ 3; lớp giữa của khối lẻ chưa xoay được.
-- Khối khác hình (Pyraminx, Skewb, Megaminx…): kế thừa `Puzzle` cho phần logic và viết
-  thêm lớp hiển thị riêng. `CubeView` hiện chỉ vẽ khối lập phương, và `PuzzleDefinition.create`
-  đang trả về `CubeNxN`, cần mở rộng kiểu này.
+- Đăng ký trong `src/core/PuzzleRegistry.ts`; màn chọn Rubik tự nhóm theo `category`.
+- Khối lập phương khác (tới 7x7) cần thêm bộ giải trong `src/solver/solve.ts`.
+- Khối khác hình (Pyraminx, Skewb, Megaminx…): cần logic kế thừa `Puzzle`, lớp hiển thị
+  và hộp nhập màu riêng. `CubeView` và `PuzzleDefinition.create` hiện chỉ dành cho khối lập phương.

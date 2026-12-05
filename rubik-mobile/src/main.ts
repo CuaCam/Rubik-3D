@@ -2,9 +2,9 @@ import "./style.css";
 import { History, invertMove, type HistoryEntry } from "./core/History";
 import { PuzzleRegistry, type PuzzleDefinition } from "./core/PuzzleRegistry";
 import type { CubeNxN } from "./puzzles/cube/CubeNxN";
-import type { Cube3x3 } from "./puzzles/cube3x3/Cube3x3";
-import { BeginnerSolver } from "./solver/BeginnerSolver";
+import { SolverClient } from "./solver/SolverClient";
 import { createManualEditor } from "./ui/manualEditor";
+import { createPuzzlePicker } from "./ui/puzzlePicker";
 import { CubeView } from "./view/CubeView";
 import { attachGestures } from "./view/gestures";
 
@@ -16,6 +16,7 @@ const btnRedo = byId<HTMLButtonElement>("btn-redo");
 const btnHint = byId<HTMLButtonElement>("btn-hint");
 const btnNext = byId<HTMLButtonElement>("btn-next");
 const btnManual = byId<HTMLButtonElement>("btn-manual");
+const btnAuto = byId<HTMLButtonElement>("btn-auto");
 
 /** Mỗi loại khối giữ trạng thái và lịch sử riêng. */
 interface Session {
@@ -28,25 +29,32 @@ const sessions = new Map<string, Session>();
 let session: Session;
 
 const view = new CubeView(byId("stage"));
-const solver = new BeginnerSolver();
+const solver = new SolverClient();
 
 let hintEnabled = false;
 let suggested: string[] = [];
 let solveVersion = 0;
+let autoPlaying = false;
+/** Số nước gợi ý hiển thị cùng lúc (lời giải 4x4 rất dài). */
+const VISIBLE_MOVES = 30;
 
 // ---------- Giao diện ----------
 
 function refreshControls(): void {
-  btnUndo.disabled = view.isAnimating || !session.history.canUndo;
-  btnRedo.disabled = view.isAnimating || !session.history.canRedo;
-  btnHint.disabled = btnManual.disabled = !session.definition.hasSolver;
+  const busy = view.isAnimating || autoPlaying;
+  btnUndo.disabled = busy || !session.history.canUndo;
+  btnRedo.disabled = busy || !session.history.canRedo;
+  for (const id of ["btn-scramble", "btn-reset", "btn-manual", "btn-hint"]) {
+    byId<HTMLButtonElement>(id).disabled = autoPlaying;
+  }
   btnHint.setAttribute("aria-pressed", String(hintEnabled));
-  btnNext.hidden = !hintEnabled || suggested.length === 0;
+  byId("solve-actions").hidden = !hintEnabled || suggested.length === 0;
+  btnAuto.textContent = autoPlaying ? "Dừng" : "Tự giải";
   btnNext.textContent = suggested.length ? `Nước tiếp theo: ${suggested[0]}` : "";
-  btnNext.disabled = view.isAnimating;
+  btnNext.disabled = view.isAnimating || autoPlaying;
 
   byId("moves").replaceChildren(
-    ...suggested.map((move) => {
+    ...suggested.slice(0, VISIBLE_MOVES).map((move) => {
       const chip = document.createElement("li");
       chip.textContent = move;
       return chip;
@@ -62,9 +70,14 @@ function setMessage(title: string, text: string): void {
 function showFreeMessage(): void {
   setMessage(
     session.cube.isSolved() ? "Đã giải xong" : "Chế độ tự do",
-    session.definition.hasSolver
-      ? "Vuốt trên khối để xoay lớp, kéo vùng trống để xoay cả khối, chụm hai ngón để đổi kích thước."
-      : "Vuốt để xoay lớp, chụm hai ngón để đổi kích thước. Gợi ý hiện chỉ có cho 3×3."
+    "Vuốt trên khối để xoay lớp, kéo vùng trống để xoay cả khối, chụm hai ngón để đổi kích thước."
+  );
+}
+
+function showRemaining(): void {
+  setMessage(
+    suggested.length ? "Lời giải" : "Đã giải xong",
+    suggested.length ? `Còn ${suggested.length} nước.` : "Bạn đã đi hết lời giải."
   );
 }
 
@@ -72,6 +85,7 @@ function showFreeMessage(): void {
 async function updateGuide(): Promise<void> {
   const version = ++solveVersion;
   suggested = [];
+  autoPlaying = false;
 
   if (!hintEnabled) {
     showFreeMessage();
@@ -83,13 +97,11 @@ async function updateGuide(): Promise<void> {
   refreshControls();
 
   try {
-    const step = await solver.getNextStep(session.cube as Cube3x3);
+    const moves = await solver.solve(session.cube.size, session.cube.getState());
     if (version !== solveVersion) return;
-    suggested = [...step.moves];
-    setMessage(
-      step.title,
-      suggested.length ? `Còn ${suggested.length} nước.` : step.description
-    );
+    suggested = moves;
+    showRemaining();
+    if (!moves.length) setMessage("Đã giải xong", "Khối đã ở trạng thái hoàn chỉnh.");
   } catch (error) {
     if (version !== solveVersion) return;
     setMessage(
@@ -101,27 +113,57 @@ async function updateGuide(): Promise<void> {
   refreshControls();
 }
 
+/** Tự đi lần lượt các nước của lời giải cho tới khi xong hoặc bị dừng. */
+async function autoPlay(): Promise<void> {
+  autoPlaying = true;
+  refreshControls();
+
+  while (autoPlaying && suggested.length) {
+    if (view.isAnimating) break;
+    await userMove(suggested[0], suggested.length > 60 ? 70 : 170);
+  }
+
+  autoPlaying = false;
+  refreshControls();
+}
+
+async function startAutoSolve(): Promise<void> {
+  if (autoPlaying) {
+    autoPlaying = false;
+    refreshControls();
+    return;
+  }
+  if (view.isAnimating) return;
+
+  if (!hintEnabled || !suggested.length) {
+    hintEnabled = true;
+    const pending = updateGuide();
+    const version = solveVersion;
+    await pending;
+    if (version !== solveVersion) return;
+  }
+
+  await autoPlay();
+}
+
 // ---------- Thao tác trên khối ----------
 
-async function turn(move: string): Promise<void> {
-  const done = view.animateMove(move);
+async function turn(move: string, duration?: number): Promise<void> {
+  const done = view.animateMove(move, duration);
   refreshControls();
   await done;
 }
 
-async function userMove(move: string): Promise<void> {
+async function userMove(move: string, duration?: number): Promise<void> {
   if (view.isAnimating) return;
   const following = hintEnabled && suggested[0] === move;
   if (!following) solveVersion++;
   session.history.push({ kind: "move", move });
-  await turn(move);
+  await turn(move, duration);
 
   if (following) {
     suggested.shift();
-    setMessage(
-      suggested.length ? "Lời giải Rubik" : "Đã giải xong",
-      suggested.length ? `Còn ${suggested.length} nước.` : "Bạn đã đi hết lời giải."
-    );
+    showRemaining();
     refreshControls();
   } else {
     await updateGuide();
@@ -142,11 +184,12 @@ function replaceState(change: () => void): void {
 }
 
 async function travel(direction: "undo" | "redo"): Promise<void> {
-  if (view.isAnimating) return;
+  if (view.isAnimating || autoPlaying) return;
   const entry: HistoryEntry | null = session.history[direction]();
   if (!entry) return;
   solveVersion++;
   suggested = [];
+  autoPlaying = false;
 
   if (entry.kind === "move") {
     await turn(direction === "undo" ? invertMove(entry.move) : entry.move);
@@ -169,29 +212,13 @@ function selectPuzzle(id: string): void {
   }
 
   session = next;
-  if (!session.definition.hasSolver) hintEnabled = false;
   view.setCube(session.cube);
-
-  for (const tab of byId("puzzle-tabs").querySelectorAll("button")) {
-    tab.setAttribute("aria-pressed", String(tab.dataset.id === id));
-  }
+  byId("btn-picker").textContent = session.definition.name;
 
   void updateGuide();
 }
 
 // ---------- Sự kiện ----------
-
-byId("puzzle-tabs").replaceChildren(
-  ...PuzzleRegistry.getAll().map((definition) => {
-    const tab = document.createElement("button");
-    tab.type = "button";
-    tab.dataset.id = definition.id;
-    tab.textContent = definition.name;
-    tab.title = definition.description;
-    tab.onclick = () => selectPuzzle(definition.id);
-    return tab;
-  })
-);
 
 let zoomTimer = 0;
 
@@ -205,9 +232,11 @@ function showZoom(zoom: number): void {
 
 attachGestures(view, (move) => void userMove(move), showZoom);
 
-const manualEditor = createManualEditor((state) =>
-  replaceState(() => session.cube.setState(state))
-);
+const manualEditor = createManualEditor((state, solveAfter) => {
+  if (solveAfter) hintEnabled = false;
+  replaceState(() => session.cube.setState(state));
+  if (solveAfter) void startAutoSolve();
+});
 
 btnUndo.onclick = () => void travel("undo");
 btnRedo.onclick = () => void travel("redo");
@@ -218,7 +247,18 @@ byId("btn-reset").onclick = () => {
   view.resetView();
   replaceState(() => session.cube.reset());
 };
-btnManual.onclick = () => manualEditor.open(session.cube.getState());
+btnManual.onclick = () => {
+  if (view.isAnimating) return;
+  autoPlaying = false;
+  manualEditor.open(session.cube.size, session.cube.getState());
+};
+btnAuto.onclick = () => void startAutoSolve();
+const picker = createPuzzlePicker((id) => selectPuzzle(id));
+byId("btn-picker").onclick = () => {
+  autoPlaying = false;
+  refreshControls();
+  picker.open(session.definition.id);
+};
 btnHint.onclick = () => {
   if (view.isAnimating) return;
   hintEnabled = !hintEnabled;

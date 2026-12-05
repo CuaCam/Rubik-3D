@@ -1,4 +1,5 @@
-import { Cube3x3 } from "../puzzles/cube3x3/Cube3x3";
+import { CubeNxN } from "../puzzles/cube/CubeNxN";
+import { validateState } from "../puzzles/cube/validate";
 import { COLOR_NAMES, FACE_COLORS } from "../view/colors";
 
 const FACE_TITLES = [
@@ -7,20 +8,26 @@ const FACE_TITLES = [
 
 const byId = (id: string) => document.getElementById(id)!;
 
-export function createManualEditor(onApply: (state: number[]) => void) {
+export function createManualEditor(onApply: (state: number[], solveAfter: boolean) => void) {
   const dialog = byId("manual-dialog") as HTMLDialogElement;
   const status = byId("manual-status");
-  let state = Cube3x3.createSolvedState();
+  let size = 3;
+  let state: number[] = [];
   let selected = 0;
 
   function render(): void {
+    const area = size * size;
+    const counts = FACE_COLORS.map((_, c) => state.filter((v) => v === c).length);
+
     byId("color-palette").replaceChildren(
       ...FACE_COLORS.map((color, index) => {
         const button = document.createElement("button");
         button.type = "button";
         button.className = "swatch";
         button.style.background = color;
-        button.setAttribute("aria-label", COLOR_NAMES[index]);
+        button.textContent = String(counts[index]);
+        button.classList.toggle("wrong", counts[index] !== area);
+        button.setAttribute("aria-label", `${COLOR_NAMES[index]}: ${counts[index]} trên ${area} ô`);
         button.setAttribute("aria-pressed", String(index === selected));
         button.onclick = () => { selected = index; render(); };
         return button;
@@ -35,14 +42,16 @@ export function createManualEditor(onApply: (state: number[]) => void) {
         label.textContent = title;
         const cells = document.createElement("div");
         cells.className = "cells";
+        cells.style.gridTemplateColumns = `repeat(${size}, 1fr)`;
 
-        for (let i = 0; i < 9; i++) {
-          const index = face * 9 + i;
+        for (let i = 0; i < area; i++) {
+          const index = face * area + i;
           const cell = document.createElement("button");
           cell.type = "button";
           cell.className = "cell";
           cell.style.background = FACE_COLORS[state[index]];
-          cell.disabled = i === 4;
+          // Ô tâm của khối 3x3 xác định màu của mặt.
+          cell.disabled = size === 3 && i === 4;
           cell.setAttribute("aria-label", `${title}, ô ${i + 1}: ${COLOR_NAMES[state[index]]}`);
           cell.onclick = () => { state[index] = selected; status.textContent = ""; render(); };
           cells.appendChild(cell);
@@ -54,22 +63,27 @@ export function createManualEditor(onApply: (state: number[]) => void) {
     );
   }
 
-  byId("btn-manual-close").onclick = () => dialog.close();
-  byId("btn-manual-solved").onclick = () => { state = Cube3x3.createSolvedState(); render(); };
-  byId("btn-load-manual").onclick = () => {
-    const error = Cube3x3.validateState(state);
+  function apply(solveAfter: boolean): void {
+    const error = validateState(state, size);
     if (error) {
       status.textContent = error;
       return;
     }
     dialog.close();
-    onApply([...state]);
-  };
+    onApply([...state], solveAfter);
+  }
+
+  byId("btn-manual-close").onclick = () => dialog.close();
+  byId("btn-manual-solved").onclick = () => { state = CubeNxN.solvedState(size); render(); };
+  byId("btn-load-manual").onclick = () => apply(false);
+  byId("btn-solve-manual").onclick = () => apply(true);
 
   return {
-    open(current: number[]): void {
+    open(cubeSize: number, current: number[]): void {
+      size = cubeSize;
       state = [...current];
       status.textContent = "";
+      byId("manual-title").textContent = `Nhập màu khối ${size}×${size}`;
       render();
       dialog.showModal();
     },

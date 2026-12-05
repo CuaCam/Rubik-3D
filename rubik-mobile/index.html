@@ -13,7 +13,7 @@
   <div id="app">
     <header>
       <h1>Rubik <span>3D</span></h1>
-      <div id="puzzle-tabs" role="group" aria-label="Chọn loại khối"></div>
+      <button id="btn-picker" type="button" aria-haspopup="dialog"></button>
     </header>
 
     <div id="stage"><div id="zoom-badge" aria-live="polite"></div></div>
@@ -22,7 +22,10 @@
       <h2 id="status-title"></h2>
       <p id="status-text"></p>
       <ol id="moves"></ol>
-      <button id="btn-next" class="primary" type="button" hidden></button>
+      <div id="solve-actions" hidden>
+        <button id="btn-next" class="primary" type="button"></button>
+        <button id="btn-auto" type="button">Tự giải</button>
+      </div>
     </section>
 
     <nav class="card">
@@ -36,16 +39,25 @@
   </div>
 
   <dialog id="manual-dialog" aria-labelledby="manual-title">
-    <h2 id="manual-title">Nhập trạng thái Rubik</h2>
-    <p>Chọn một màu rồi chạm vào các ô trên sáu mặt. Ô giữa mỗi mặt được cố định.</p>
+    <h2 id="manual-title"></h2>
+    <p>Chọn một màu rồi chạm vào các ô trên sáu mặt. Số trên mỗi màu là số ô đang dùng. Cầm khối cố định một hướng khi chép màu.</p>
     <div id="color-palette"></div>
     <div id="faces-grid"></div>
     <p id="manual-status" role="alert"></p>
     <div class="actions">
       <button id="btn-manual-solved" type="button">Trạng thái đã giải</button>
       <button id="btn-manual-close" type="button">Hủy</button>
-      <button id="btn-load-manual" class="primary" type="button">Áp dụng</button>
+      <button id="btn-load-manual" type="button">Áp dụng</button>
+      <button id="btn-solve-manual" class="primary" type="button">Áp dụng và tự giải</button>
     </div>
+  </dialog>
+
+  <dialog id="picker-dialog" aria-labelledby="picker-title">
+    <div class="dialog-head">
+      <h2 id="picker-title">Chọn loại Rubik</h2>
+      <button id="btn-picker-close" type="button" aria-label="Đóng">×</button>
+    </div>
+    <div id="picker-list"></div>
   </dialog>
 
   <script type="module" src="/src/main.ts"></script>

@@ -4,7 +4,8 @@ import { Puzzle } from "../../core/Puzzle";
  * Khối lập phương NxN tổng quát.
  *
  * Trạng thái: 6 mặt theo thứ tự U R F D L B, mỗi mặt N*N ô (theo hàng).
- * Nước đi: "R", "R'", "R2" (lớp ngoài), "2R" (lớp thứ hai tính từ mặt R).
+ * Nước đi: "R", "R'", "R2" (lớp ngoài), "2R" (lớp thứ hai tính từ mặt R),
+ * "M", "E", "S" (lớp giữa của khối lẻ, cùng chiều với L, D, F).
  * Hoán vị được sinh từ hình học nên không cần viết tay cho từng kích thước.
  */
 
@@ -70,7 +71,17 @@ function rotateOnce([x, y, z]: Vec3, axis: Axis): Vec3 {
   return [-y, x, z];
 }
 
+/** Lớp giữa và mặt quy định chiều xoay của nó. */
+const MIDDLE: Record<string, string> = { M: "L", E: "D", S: "F" };
+
 export function parseMove(move: string, size: number): LayerTurn {
+  const middle = /^([MES])(['2]?)$/.exec(move.trim());
+
+  if (middle && size % 2 === 1) {
+    const outer = parseMove(MIDDLE[middle[1]] + middle[2], size);
+    return { ...outer, layer: 0 };
+  }
+
   const match = /^(\d*)([URFDLB])(['2]?)$/.exec(move.trim());
   const depth = match && match[1] ? Number(match[1]) : 1;
 
@@ -87,6 +98,22 @@ export function parseMove(move: string, size: number): LayerTurn {
     // Cùng chiều kim đồng hồ khi nhìn từ mặt đó.
     quarterTurns: -sign * amount,
   };
+}
+
+/** Tên nước đi xoay một lớp 90°; direction là dấu quay quanh trục dương. */
+export function moveName(size: number, axis: Axis, layer: number, direction: number): string {
+  if (layer === 0) {
+    const name = "MES"[axis];
+    const positive = parseMove(name, size).quarterTurns > 0;
+    return positive === direction > 0 ? name : `${name}'`;
+  }
+
+  const sign = Math.sign(layer);
+  const face = FACE_AXES.findIndex((f) => f.axis === axis && f.sign === sign);
+  const depth = (size - 1) / 2 - Math.abs(layer) + 1;
+  const clockwise = direction * sign < 0;
+
+  return `${depth > 1 ? depth : ""}${FACES[face]}${clockwise ? "" : "'"}`;
 }
 
 function buildPermutation(size: number, move: string): number[] {
@@ -157,7 +184,14 @@ export class CubeNxN extends Puzzle {
       }
     }
 
+    if (this.size % 2 === 1) moves.push(...Object.keys(MIDDLE));
+
     return moves;
+  }
+
+  /** Xáo trộn theo chuẩn: không dùng lớp giữa. */
+  protected override getScrambleMoves(): string[] {
+    return this.getAvailableMoves().filter((m) => !/^[MES]/.test(m));
   }
 
   public getAvailableMoves(): string[] {
