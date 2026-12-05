@@ -1,6 +1,6 @@
 import * as THREE from "three";
-
-import { Cube3x3 } from "./core/Cube3x3";
+import { PuzzleRegistry } from "./core/PuzzleRegistry";
+import { Cube3x3 } from "./puzzles/cube3x3/Cube3x3";
 import { BeginnerSolver } from "./solver/BeginnerSolver";
 
 // ======================================================
@@ -58,7 +58,8 @@ const manualStatusEl = document.getElementById("manual-status")!;
 // CUBE LOGIC AND SOLVER
 // ======================================================
 
-const cubeLogic = new Cube3x3();
+const cubeDefinition = PuzzleRegistry.get("cube-3x3");
+const cubeLogic = cubeDefinition.create();
 const solver = new BeginnerSolver();
 
 let currentSuggestedMoves: string[] = [];

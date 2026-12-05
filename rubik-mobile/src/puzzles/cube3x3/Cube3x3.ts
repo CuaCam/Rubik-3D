@@ -1,4 +1,4 @@
-import { Puzzle } from "./Puzzle";
+import { Puzzle } from "../../core/Puzzle";
 
 export class Cube3x3 extends Puzzle {
   public readonly name = "Cube 3x3";
