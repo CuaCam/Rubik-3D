@@ -1,12 +1,12 @@
 
-# Dependencies
+# Dependencies - ignore at every level
 node_modules/
 
 # Build output
 dist/
 build/
 
-# Environment variables and secrets
+# Environment variables
 .env
 .env.*
 !.env.example
@@ -24,3 +24,4 @@ pnpm-debug.log*
 # Operating system files
 .DS_Store
 Thumbs.db
+

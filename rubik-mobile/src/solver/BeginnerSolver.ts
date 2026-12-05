@@ -1,4 +1,4 @@
-import { Cube3x3 } from "../core/Cube3x3";
+import { Cube3x3 } from "../puzzles/cube3x3/Cube3x3";
 
 export interface SolverStep {
   title: string;
