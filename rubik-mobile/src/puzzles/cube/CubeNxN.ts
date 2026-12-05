@@ -153,8 +153,12 @@ function buildPermutation(size: number, move: string): number[] {
   return permutation;
 }
 
+export type CubeKind = "cube" | "mirror" | "floppy";
+
 export class CubeNxN extends Puzzle {
   public readonly name: string;
+  /** Biến thể quyết định cách hiển thị, nhập liệu và bộ giải. */
+  public readonly kind: CubeKind = "cube";
 
   constructor(public readonly size: number) {
     if (!Number.isInteger(size) || size < 2 || size > 7) {
@@ -173,6 +177,11 @@ export class CubeNxN extends Puzzle {
     return Array.from({ length: 6 * size * size }, (_, i) =>
       Math.floor(i / (size * size))
     );
+  }
+
+  /** Vị trí các ô, đúng thứ tự trong mảng trạng thái. */
+  public layout(): Sticker[] {
+    return stickerLayout(this.size);
   }
 
   private baseMoves(): string[] {

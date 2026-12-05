@@ -7,6 +7,14 @@ import { Settings } from "../src/core/Settings";
 import { Cube3x3 } from "../src/puzzles/cube3x3/Cube3x3";
 import { validateState } from "../src/puzzles/cube/validate";
 import { solve } from "../src/solver/solve";
+import { pathFromHistory } from "../src/solver/historyPath";
+import { EN } from "../src/i18n/en";
+import { setLanguage, translateMessage } from "../src/i18n/i18n";
+import { lessonMoves, lessonsFor, lessonState } from "../src/learn/lessons";
+import { advance } from "../src/learn/progress";
+import { CubeNxN } from "../src/puzzles/cube/CubeNxN";
+import { Floppy, validateFloppy } from "../src/puzzles/floppy/Floppy";
+import { pieceBox, piecePoses } from "../src/puzzles/mirror/MirrorCube";
 
 const facelets = (state: number[]) => state.map((c) => FACES[c]).join("");
 
@@ -95,12 +103,12 @@ describe("lớp giữa 3x3", () => {
 
 describe.each(PuzzleRegistry.getAll())("bộ giải $id", (definition) => {
   it("giải được các trạng thái ngẫu nhiên", () => {
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < (definition.create().size > 5 ? 8 : 40); i++) {
       const cube = definition.create();
       const moves = cube.getAvailableMoves(); // gồm cả lớp giữa
       for (let k = 0; k < 60; k++) cube.applyMove(moves[Math.floor(Math.random() * moves.length)]);
-      expect(validateState(cube.getState(), cube.size)).toBeNull();
-      const solution = solve(cube.size, cube.getState());
+      expect(cube.kind === "floppy" ? validateFloppy(cube.getState()) : validateState(cube.getState(), cube.size)).toBeNull();
+      const solution = solve(cube.size, cube.getState(), cube.kind);
       cube.applySequence(solution);
       expect(cube.isSolved()).toBe(true);
       if (cube.size === 2) expect(solution.length).toBeLessThanOrEqual(11);
@@ -109,13 +117,13 @@ describe.each(PuzzleRegistry.getAll())("bộ giải $id", (definition) => {
 
   it("khối đã giải không cần nước nào", () => {
     const cube = definition.create();
-    expect(solve(cube.size, cube.getState())).toEqual([]);
+    expect(solve(cube.size, cube.getState(), cube.kind)).toEqual([]);
   });
 });
 
 describe("nhập sai", () => {
   it("2x2 và 4x4 từ chối góc bị xoay, cạnh bị lật", () => {
-    for (const size of [2, 4, 5]) {
+    for (const size of [2, 4, 5, 6, 7]) {
       const s = PuzzleRegistry.get(`cube-${size}x${size}`).create().getState();
       const area = size * size;
       s[0] = 1; s[area] = 0;
@@ -137,5 +145,157 @@ describe("Settings", () => {
     expect(new Settings(storage).get("sound")).toBe(false);
     data.set("rubik3d.settings", "hỏng");
     expect(new Settings(storage).get("sound")).toBe(true);
+  });
+});
+
+describe("bài học", () => {
+  it.each([2, 3, 4, 5, 6, 7])("làm theo công thức thì giải xong (%i)", (size) => {
+    for (const lesson of lessonsFor(size)) {
+      const cube = new CubeNxN(size);
+      cube.setState(lessonState(size, lesson));
+      expect(cube.isSolved(), lesson.title).toBe(false);
+      cube.applySequence(lessonMoves(lesson));
+      expect(cube.isSolved(), lesson.title).toBe(true);
+    }
+  });
+
+  /** Các ô (theo mặt) bị công thức làm đổi trên khối đã giải. */
+  const changed = (size: number, algorithm: string) => {
+    const cube = new CubeNxN(size);
+    const ids = cube.getState().map((_, i) => i);
+    cube.setState(ids);
+    cube.applySequence(algorithm.split(" "));
+    return cube.getState().flatMap((from, to) => (from === to ? [] : [to]));
+  };
+
+  it("công thức tầng cuối 3x3 giữ nguyên hai tầng dưới", () => {
+    const solved = CubeNxN.solvedState(3);
+    for (const lesson of lessonsFor(3).slice(3)) {
+      const cube = new CubeNxN(3);
+      cube.applySequence(lessonMoves(lesson));
+      cube.getState().forEach((color, i) => {
+        const face = Math.floor(i / 9);
+        const lower = face === 3 || ([1, 2, 4, 5].includes(face) && i % 9 >= 3);
+        if (lower) expect(color, lesson.title).toBe(solved[i]);
+      });
+    }
+  });
+
+  it("công thức parity 4x4 chỉ lật một cặp cạnh", () => {
+    const parity = lessonsFor(4).at(-1)!;
+    const cube = new CubeNxN(4);
+    cube.applySequence(lessonMoves(parity));
+    expect(cube.getState().filter((c, i) => c !== Math.floor(i / 16))).toHaveLength(4);
+    expect(changed(4, parity.algorithm).length).toBeGreaterThanOrEqual(4);
+  });
+
+  it("nửa vòng làm được bằng hai lần vuốt", () => {
+    expect(advance(["U2", "R"], "U'")).toEqual(["U'", "R"]);
+    expect(advance(["U'", "R"], "U'")).toEqual(["R"]);
+    expect(advance(["U", "R"], "F")).toBeNull();
+  });
+});
+
+describe("tiếng Anh", () => {
+  it("mọi chữ của bài học và lỗi đều có bản dịch", () => {
+    for (const size of [2, 3, 4, 5]) {
+      for (const { title, text } of lessonsFor(size)) {
+        expect(EN[title], title).toBeTruthy();
+        expect(EN[text], text).toBeTruthy();
+      }
+    }
+    for (const p of PuzzleRegistry.getAll()) expect(EN[p.description], p.description).toBeTruthy();
+    setLanguage("en");
+    expect(translateMessage(validateState([0], 3)!)).toMatch(/exactly 54/);
+    setLanguage("vi");
+  });
+});
+
+describe("Floppy", () => {
+  it("có đúng 192 trạng thái, giải tối đa 8 nước", () => {
+    const seen = new Map([[new Floppy().getState().join(), new Floppy().getState()]]);
+    for (const state of seen.values()) {
+      for (const move of ["R2", "L2", "F2", "B2"]) {
+        const cube = new Floppy();
+        cube.setState(state);
+        cube.applyMove(move);
+        seen.set(cube.getState().join(), cube.getState());
+      }
+    }
+    expect(seen.size).toBe(192);
+    expect(Math.max(...[...seen.values()].map((s) => solve(3, s, "floppy").length))).toBe(8);
+  });
+
+  it("bài học giải được", () => {
+    for (const lesson of lessonsFor(3, "floppy")) {
+      const cube = new Floppy();
+      cube.setState(lessonState(3, lesson, "floppy"));
+      expect(cube.isSolved()).toBe(false);
+      cube.applySequence(lessonMoves(lesson));
+      expect(cube.isSolved()).toBe(true);
+    }
+  });
+});
+
+describe("Mirror", () => {
+  it("sau khi xáo, mỗi mảnh nằm gọn trong đúng vị trí của nó", () => {
+    const cube = new CubeNxN(3);
+    for (let i = 0; i < 100; i++) {
+      const moves = cube.getAvailableMoves();
+      cube.applyMove(moves[Math.floor(Math.random() * moves.length)]);
+      const poses = piecePoses(cube.getState());
+      expect(poses).toHaveLength(26);
+      expect(new Set(poses.map((p) => p.home.join())).size).toBe(26);
+      for (const { slot, home, rotation } of poses) {
+        const turned = rotation.map((r) => r.reduce((s, v, k) => s + v * pieceBox(home).center[k], 0));
+        turned.forEach((v, k) => expect(Math.sign(Math.round(v * 100)) === slot[k] || slot[k] === 0).toBe(true));
+      }
+    }
+  });
+});
+
+describe("lời giải ngắn", () => {
+  it.each([3, 4, 5, 6, 7])("xoay 1 nước thì giải đúng 1 nước (%i)", (size) => {
+    const cube = new CubeNxN(size);
+    for (const move of cube.getAvailableMoves()) {
+      cube.reset();
+      cube.applyMove(move);
+      expect(solve(size, cube.getState()), move).toEqual([invertMove(move)]);
+    }
+  }, 120000);
+
+  it.each([3, 4, 7])("cách đích vài nước thì không dài hơn số nước đã xoay (%i)", (size) => {
+    for (const scramble of [["R", "U"], ["R", "U", "F'", "L2"], ["R", "U", "F'", "L2", "D"]]) {
+      const cube = new CubeNxN(size);
+      cube.applySequence(scramble);
+      const solution = solve(size, cube.getState());
+      expect(solution.length).toBeLessThanOrEqual(scramble.length);
+      cube.applySequence(solution);
+      expect(cube.isSolved()).toBe(true);
+    }
+  }, 120000);
+
+  it("đi ngược lịch sử gồm cả lần xáo trộn", () => {
+    const cube = new CubeNxN(5);
+    const history = new History();
+    const before = cube.getState();
+    const moves = cube.scramble(30);
+    history.push({ kind: "state", before, after: cube.getState(), moves });
+    cube.applyMove("R");
+    history.push({ kind: "move", move: "R" });
+    const probe = new CubeNxN(5);
+    probe.setState(cube.getState());
+    const path = pathFromHistory(history.entries, probe)!;
+    expect(path.length).toBeLessThanOrEqual(31);
+    cube.applySequence(path);
+    expect(cube.isSolved()).toBe(true);
+  });
+
+  it("sau khi nhập màu thì không dùng được lịch sử", () => {
+    const cube = new CubeNxN(3);
+    cube.applyMove("R");
+    const history = new History();
+    history.push({ kind: "state", before: CubeNxN.solvedState(3), after: cube.getState() });
+    expect(pathFromHistory(history.entries, cube)).toBeNull();
   });
 });

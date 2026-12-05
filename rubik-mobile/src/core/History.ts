@@ -5,7 +5,8 @@
  */
 export type HistoryEntry =
   | { kind: "move"; move: string }
-  | { kind: "state"; before: number[]; after: number[] };
+  /** `moves`: các nước tạo ra thay đổi (có khi xáo trộn). */
+  | { kind: "state"; before: number[]; after: number[]; moves?: string[] };
 
 export function invertMove(move: string): string {
   if (move.endsWith("2")) return move;
@@ -22,6 +23,10 @@ export class History {
     this.past.push(entry);
     if (this.past.length > this.limit) this.past.shift();
     this.future = [];
+  }
+
+  public get entries(): readonly HistoryEntry[] {
+    return this.past;
   }
 
   public undo(): HistoryEntry | null {

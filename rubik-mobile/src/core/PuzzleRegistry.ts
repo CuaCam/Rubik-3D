@@ -1,4 +1,6 @@
 import { CubeNxN } from "../puzzles/cube/CubeNxN";
+import { Floppy } from "../puzzles/floppy/Floppy";
+import { MirrorCube } from "../puzzles/mirror/MirrorCube";
 
 export interface PuzzleDefinition {
   id: string;
@@ -43,6 +45,8 @@ for (const [size, scrambleLength, description] of [
   [3, 20, "Tiêu chuẩn · xoay được lớp giữa"],
   [4, 40, "Rubik's Revenge · lớp trong"],
   [5, 60, "Professor's Cube · đủ 5 lớp"],
+  [6, 80, "V-Cube 6 · ba lớp mỗi phía"],
+  [7, 100, "Khối lớn · đủ 7 lớp"],
 ] as const) {
   PuzzleRegistry.register({
     id: `cube-${size}x${size}`,
@@ -53,3 +57,21 @@ for (const [size, scrambleLength, description] of [
     create: () => new CubeNxN(size),
   });
 }
+
+PuzzleRegistry.register({
+  id: "floppy",
+  name: "1×3×3",
+  description: "Floppy · chỉ xoay nửa vòng",
+  category: "Khối đặc biệt",
+  scrambleLength: 14,
+  create: () => new Floppy(),
+});
+
+PuzzleRegistry.register({
+  id: "mirror",
+  name: "Mirror",
+  description: "Một màu · phân biệt bằng kích thước",
+  category: "Khối đặc biệt",
+  scrambleLength: 20,
+  create: () => new MirrorCube(),
+});
