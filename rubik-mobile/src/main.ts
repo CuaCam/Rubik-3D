@@ -5,6 +5,7 @@ import { History, invertMove, type HistoryEntry } from "./core/History";
 import { PuzzleRegistry, type PuzzleDefinition } from "./core/PuzzleRegistry";
 import type { CubeNxN } from "./puzzles/cube/CubeNxN";
 import { SolverClient } from "./solver/SolverClient";
+import { pathFromHistory } from "./solver/historyPath";
 import { createManualEditor } from "./ui/manualEditor";
 import { createPuzzlePicker } from "./ui/puzzlePicker";
 import { createSettingsDialog } from "./ui/settingsDialog";
@@ -125,6 +126,23 @@ function showRemaining(): void {
   ]);
 }
 
+/** Chọn lời giải ngắn hơn giữa đi ngược lịch sử và bộ giải. */
+async function findSolution(): Promise<string[]> {
+  const { cube, history, definition } = session;
+  const probe = definition.create();
+  probe.setState(cube.getState());
+  const back = pathFromHistory(history.entries, probe);
+  if (back && back.length <= 5) return back;
+
+  try {
+    const solved = await solver.solve(cube.size, cube.getState(), cube.kind);
+    return back && back.length < solved.length ? back : solved;
+  } catch (error) {
+    if (back) return back;
+    throw error;
+  }
+}
+
 /** Gọi mỗi khi trạng thái khối đổi ngoài chuỗi gợi ý. */
 async function updateGuide(): Promise<void> {
   const version = ++solveVersion;
@@ -142,7 +160,7 @@ async function updateGuide(): Promise<void> {
   refreshControls();
 
   try {
-    const moves = await solver.solve(session.cube.size, session.cube.getState(), session.cube.kind);
+    const moves = await findSolution();
     if (version !== solveVersion) return;
     suggested = moves;
     showRemaining();
@@ -244,13 +262,13 @@ function startLesson(next: Lesson): void {
 }
 
 /** Thay cả trạng thái và ghi vào lịch sử để hoàn tác được. */
-function replaceState(change: () => void): void {
+function replaceState(change: () => string[] | void): void {
   if (view.isAnimating) return;
   const before = session.cube.getState();
-  change();
+  const moves = change() || undefined;
   const after = session.cube.getState();
   if (before.join() !== after.join()) {
-    session.history.push({ kind: "state", before, after });
+    session.history.push({ kind: "state", before, after, moves });
   }
   view.sync();
   void updateGuide();
@@ -367,7 +385,7 @@ byId("btn-scramble").onclick = () => {
 byId("btn-reset").onclick = () => {
   if (view.isAnimating) return;
   view.resetView();
-  replaceState(() => session.cube.reset());
+  replaceState(() => void session.cube.reset());
 };
 btnManual.onclick = () => {
   if (view.isAnimating) return;

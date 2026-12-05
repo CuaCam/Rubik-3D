@@ -32,6 +32,9 @@ npm run build
 
 ## Bộ giải
 
+- Ưu tiên lời giải ngắn: đi ngược lịch sử (kể cả xáo trộn), hoặc tìm tối đa 5 nước
+  (3x3 trở lên). Chỉ khi không được mới dùng bộ giải theo quy trình.
+
 - 2x2: tối ưu (tối đa 11 nước).
 - 3x3: thuật toán hai pha (cubejs).
 - 4x4 đến 7x7: góc (và cạnh giữa) → wing → ô giữa bằng chu trình 3 mảnh; lời giải dài vài trăm nước.

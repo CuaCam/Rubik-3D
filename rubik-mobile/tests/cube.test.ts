@@ -7,6 +7,7 @@ import { Settings } from "../src/core/Settings";
 import { Cube3x3 } from "../src/puzzles/cube3x3/Cube3x3";
 import { validateState } from "../src/puzzles/cube/validate";
 import { solve } from "../src/solver/solve";
+import { pathFromHistory } from "../src/solver/historyPath";
 import { EN } from "../src/i18n/en";
 import { setLanguage, translateMessage } from "../src/i18n/i18n";
 import { lessonMoves, lessonsFor, lessonState } from "../src/learn/lessons";
@@ -250,5 +251,51 @@ describe("Mirror", () => {
         turned.forEach((v, k) => expect(Math.sign(Math.round(v * 100)) === slot[k] || slot[k] === 0).toBe(true));
       }
     }
+  });
+});
+
+describe("lời giải ngắn", () => {
+  it.each([3, 4, 5, 6, 7])("xoay 1 nước thì giải đúng 1 nước (%i)", (size) => {
+    const cube = new CubeNxN(size);
+    for (const move of cube.getAvailableMoves()) {
+      cube.reset();
+      cube.applyMove(move);
+      expect(solve(size, cube.getState()), move).toEqual([invertMove(move)]);
+    }
+  }, 120000);
+
+  it.each([3, 4, 7])("cách đích vài nước thì không dài hơn số nước đã xoay (%i)", (size) => {
+    for (const scramble of [["R", "U"], ["R", "U", "F'", "L2"], ["R", "U", "F'", "L2", "D"]]) {
+      const cube = new CubeNxN(size);
+      cube.applySequence(scramble);
+      const solution = solve(size, cube.getState());
+      expect(solution.length).toBeLessThanOrEqual(scramble.length);
+      cube.applySequence(solution);
+      expect(cube.isSolved()).toBe(true);
+    }
+  }, 120000);
+
+  it("đi ngược lịch sử gồm cả lần xáo trộn", () => {
+    const cube = new CubeNxN(5);
+    const history = new History();
+    const before = cube.getState();
+    const moves = cube.scramble(30);
+    history.push({ kind: "state", before, after: cube.getState(), moves });
+    cube.applyMove("R");
+    history.push({ kind: "move", move: "R" });
+    const probe = new CubeNxN(5);
+    probe.setState(cube.getState());
+    const path = pathFromHistory(history.entries, probe)!;
+    expect(path.length).toBeLessThanOrEqual(31);
+    cube.applySequence(path);
+    expect(cube.isSolved()).toBe(true);
+  });
+
+  it("sau khi nhập màu thì không dùng được lịch sử", () => {
+    const cube = new CubeNxN(3);
+    cube.applyMove("R");
+    const history = new History();
+    history.push({ kind: "state", before: CubeNxN.solvedState(3), after: cube.getState() });
+    expect(pathFromHistory(history.entries, cube)).toBeNull();
   });
 });
