@@ -50,8 +50,8 @@ export function createManualEditor(onApply: (state: number[], solveAfter: boolea
           cell.type = "button";
           cell.className = "cell";
           cell.style.background = FACE_COLORS[state[index]];
-          // Ô tâm của khối 3x3 xác định màu của mặt.
-          cell.disabled = size === 3 && i === 4;
+          // Ô tâm của khối lẻ xác định màu của mặt.
+          cell.disabled = size % 2 === 1 && i === (area - 1) / 2;
           cell.setAttribute("aria-label", `${title}, ô ${i + 1}: ${COLOR_NAMES[state[index]]}`);
           cell.onclick = () => { state[index] = selected; status.textContent = ""; render(); };
           cells.appendChild(cell);

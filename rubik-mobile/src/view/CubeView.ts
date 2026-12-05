@@ -26,10 +26,12 @@ export class CubeView {
   private cube!: CubeNxN;
   private zoom = 1;
   private frameRequested = false;
+  private powerSave = false;
+  private lastRenderTime = 0;
   public isAnimating = false;
 
   constructor(private readonly container: HTMLElement) {
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.applyPixelRatio();
     container.appendChild(this.renderer.domElement);
 
     this.scene.add(new THREE.HemisphereLight(0xffffff, 0x6b7280, 2.2));
@@ -213,6 +215,17 @@ export class CubeView {
     this.requestRender();
   }
 
+  /** Tiết kiệm pin: tối đa 30 khung hình/giây và giảm độ nét. */
+  public setPowerSave(enabled: boolean): void {
+    this.powerSave = enabled;
+    this.applyPixelRatio();
+    this.resize();
+  }
+
+  private applyPixelRatio(): void {
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.powerSave ? 1.5 : 2));
+  }
+
   public resetView(): void {
     this.root.quaternion.identity();
     this.setZoom(1);
@@ -250,9 +263,18 @@ export class CubeView {
   private requestRender(): void {
     if (this.frameRequested) return;
     this.frameRequested = true;
-    requestAnimationFrame(() => {
+
+    const draw = (now: number) => {
+      // Trừ hao 2ms vì thời điểm khung hình của màn hình dao động nhẹ.
+      if (this.powerSave && now - this.lastRenderTime < 1000 / 30 - 2) {
+        requestAnimationFrame(draw);
+        return;
+      }
+      this.lastRenderTime = now;
       this.frameRequested = false;
       this.renderer.render(this.scene, this.camera);
-    });
+    };
+
+    requestAnimationFrame(draw);
   }
 }

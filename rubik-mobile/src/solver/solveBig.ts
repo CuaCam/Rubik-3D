@@ -1,12 +1,14 @@
 /**
- * Giải 4x4 theo ba bước, không tối ưu số nước:
- *  1. Góc: mượn bộ giải 3x3 (chỉ dùng lớp ngoài).
- *  2. Cạnh: các chu trình 3 mảnh (giao hoán tử), thêm một lớp trong nếu lẻ hoán vị.
- *  3. Ô giữa: các chu trình 3 ô.
+ * Giải 4x4 và 5x5, không tối ưu số nước:
+ *  1. Góc (5x5: cả cạnh giữa): mượn bộ giải 3x3, chỉ dùng lớp ngoài.
+ *  2. Wing: các chu trình 3 mảnh (giao hoán tử), thêm một lớp trong nếu lẻ hoán vị.
+ *  3. Ô giữa: các chu trình 3 ô, lần lượt từng loại.
  */
 import { CubeNxN } from "../puzzles/cube/CubeNxN";
 import { cornerSlots, permutationIsOdd, readCorners } from "../puzzles/cube/pieces";
-import { centerModel, wingModel, type PieceModel } from "../puzzles/cube/wings";
+import { bigModels, outerThree, type PieceModel } from "../puzzles/cube/wings";
+import { rotateState, unrotateMove } from "../puzzles/cube/rotations";
+import { centerRotation } from "../puzzles/cube/validate";
 import { invertMove } from "../core/History";
 import { solve3x3 } from "./solve3x3";
 import { simplify } from "./simplify";
@@ -20,9 +22,9 @@ interface Cycle {
 
 const invertSequence = (moves: string[]) => [...moves].reverse().map(invertMove);
 
-function buildCycles(): { wings: Cycle[]; centers: Cycle[] } {
-  const probe = new CubeNxN(4);
-  const identity = Array.from({ length: 96 }, (_, i) => i);
+function buildCycles(size: 4 | 5): Cycle[][] {
+  const probe = new CubeNxN(size);
+  const identity = probe.getState().map((_, i) => i);
   const moves = probe.getAvailableMoves();
   const run = (sequence: string[]) => {
     probe.setState(identity);
@@ -30,11 +32,14 @@ function buildCycles(): { wings: Cycle[]; centers: Cycle[] } {
     return probe.getState();
   };
   const single = new Map(moves.map((m) => [m, run([m])]));
-  const models = [wingModel(), centerModel()];
-  const kinds = models.map((model) => {
-    const found = new Map<string, Cycle>();
-    return { model, found, list: [] as Cycle[] };
-  });
+  const { wings, centers } = bigModels(size);
+  const kinds = [wings, ...centers].map((model, index) => ({
+    model,
+    // 3 mảnh wing = 6 ô đổi chỗ, 3 ô giữa = 3 ô.
+    stickers: index === 0 ? 6 : 3,
+    found: new Map<string, Cycle>(),
+    list: [] as Cycle[],
+  }));
 
   const add = (kind: (typeof kinds)[number], cycle: Cycle) => {
     const key = cycle.to.map((t, i) => t * 24 + cycle.from[i]).sort((a, b) => a - b).join();
@@ -57,14 +62,15 @@ function buildCycles(): { wings: Cycle[]; centers: Cycle[] } {
       const sequence = [...a, z, ...invertSequence(a), invertMove(z)];
       const result = run(sequence);
       const changed = result.reduce((n, v, i) => n + Number(v !== i), 0);
-      // 3 mảnh cạnh = 6 ô, 3 ô giữa = 3 ô.
       if (changed !== 6 && changed !== 3) continue;
 
-      const kind = kinds[changed === 6 ? 0 : 1];
-      const { slots } = kind.model;
-      const to = slots.map((_, i) => i).filter((i) => result[slots[i]] !== slots[i]);
-      if (to.length !== 3) continue;
-      add(kind, { to, from: to.map((i) => slots.indexOf(result[slots[i]])), moves: sequence });
+      for (const kind of kinds) {
+        if (kind.stickers !== changed) continue;
+        const { slots } = kind.model;
+        const to = slots.map((_, i) => i).filter((i) => result[slots[i]] !== slots[i]);
+        if (to.length !== 3) continue;
+        add(kind, { to, from: to.map((i) => slots.indexOf(result[slots[i]])), moves: sequence });
+      }
     }
   }
 
@@ -90,10 +96,10 @@ function buildCycles(): { wings: Cycle[]; centers: Cycle[] } {
     }
   }
 
-  return { wings: kinds[0].list, centers: kinds[1].list };
+  return kinds.map((k) => k.list);
 }
 
-let cycles: ReturnType<typeof buildCycles> | null = null;
+const cycleCache = new Map<number, Cycle[][]>();
 
 /** Chọn dần chu trình đưa được nhiều mảnh về đúng chỗ nhất trên mỗi nước. */
 function solvePieces(cube: CubeNxN, model: PieceModel, list: Cycle[], goal: number[]): string[] {
@@ -117,7 +123,7 @@ function solvePieces(cube: CubeNxN, model: PieceModel, list: Cycle[], goal: numb
       }
     }
 
-    if (!best || guard > 60) throw new Error("Không tìm được lời giải 4x4.");
+    if (!best || guard > 80) throw new Error("Không tìm được lời giải.");
 
     cube.applySequence(best.moves);
     solution.push(...best.moves);
@@ -127,7 +133,7 @@ function solvePieces(cube: CubeNxN, model: PieceModel, list: Cycle[], goal: numb
   return solution;
 }
 
-/** Bước 1: dựng khối 3x3 có cùng các góc, cạnh đã giải. */
+/** Bước 1 của 4x4: dựng khối 3x3 có cùng các góc, cạnh đã giải. */
 function solveCorners(state: number[]): string[] {
   const corners = readCorners(state, 4);
   if (typeof corners === "string") throw new Error(corners);
@@ -146,27 +152,40 @@ function solveCorners(state: number[]): string[] {
   return solved ? [] : solve3x3(small);
 }
 
-export function solve4x4(state: number[]): string[] {
-  const cube = new CubeNxN(4);
+/** Giải khối đã cầm đúng hướng (5x5: tâm ở đúng chỗ). */
+function solveUpright(size: 4 | 5, state: number[]): string[] {
+  const cube = new CubeNxN(size);
   cube.setState(state);
   if (cube.isSolved()) return [];
 
-  cycles ??= buildCycles();
-  const solved = CubeNxN.solvedState(4);
-  const solution = solveCorners(state);
+  let cycles = cycleCache.get(size);
+  if (!cycles) cycleCache.set(size, (cycles = buildCycles(size)));
+
+  const solved = CubeNxN.solvedState(size);
+  const solution = size === 4 ? solveCorners(state) : solve3x3(outerThree(state));
   cube.applySequence(solution);
 
-  const wings = wingModel();
+  const { wings, centers } = bigModels(size);
   if (permutationIsOdd(wings.read(cube.getState()))) {
     cube.applyMove("2R");
     solution.push("2R");
   }
 
-  solution.push(...solvePieces(cube, wings, cycles.wings, wings.read(solved)));
-  const centers = centerModel();
-  solution.push(...solvePieces(cube, centers, cycles.centers, centers.read(solved)));
+  [wings, ...centers].forEach((model, i) => {
+    solution.push(...solvePieces(cube, model, cycles[i], model.read(solved)));
+  });
 
-  if (!cube.isSolved()) throw new Error("Bộ giải 4x4 trả về lời giải sai.");
+  if (!cube.isSolved()) throw new Error(`Bộ giải ${size}x${size} trả về lời giải sai.`);
 
   return simplify(solution);
+}
+
+export function solveBig(size: 4 | 5, state: number[]): string[] {
+  if (size === 4) return solveUpright(4, state);
+
+  // Lớp giữa có thể đã làm lệch tâm: xoay cả khối về hướng chuẩn rồi đổi nước đi lại.
+  const rotation = centerRotation(state, 5);
+  if (!rotation) throw new Error("Các ô tâm không đúng vị trí so với nhau.");
+
+  return solveUpright(5, rotateState(state, 5, rotation)).map((m) => unrotateMove(m, 5, rotation));
 }

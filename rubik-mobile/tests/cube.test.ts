@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { History, invertMove } from "../src/core/History";
 import { PuzzleRegistry } from "../src/core/PuzzleRegistry";
 import { FACES } from "../src/puzzles/cube/CubeNxN";
+import { Settings } from "../src/core/Settings";
 import { Cube3x3 } from "../src/puzzles/cube3x3/Cube3x3";
 import { validateState } from "../src/puzzles/cube/validate";
 import { solve } from "../src/solver/solve";
@@ -114,11 +115,27 @@ describe.each(PuzzleRegistry.getAll())("bộ giải $id", (definition) => {
 
 describe("nhập sai", () => {
   it("2x2 và 4x4 từ chối góc bị xoay, cạnh bị lật", () => {
-    for (const size of [2, 4]) {
+    for (const size of [2, 4, 5]) {
       const s = PuzzleRegistry.get(`cube-${size}x${size}`).create().getState();
       const area = size * size;
       s[0] = 1; s[area] = 0;
       expect(validateState(s, size)).not.toBeNull();
     }
+  });
+});
+
+describe("Settings", () => {
+  it("nhớ lựa chọn và bỏ qua dữ liệu hỏng", () => {
+    const data = new Map<string, string>();
+    const storage = {
+      getItem: (k: string) => data.get(k) ?? null,
+      setItem: (k: string, v: string) => void data.set(k, v),
+    };
+    const first = new Settings(storage);
+    expect([first.get("sound"), first.get("powerSave")]).toEqual([true, false]);
+    first.set("sound", false);
+    expect(new Settings(storage).get("sound")).toBe(false);
+    data.set("rubik3d.settings", "hỏng");
+    expect(new Settings(storage).get("sound")).toBe(true);
   });
 });

@@ -42,6 +42,7 @@ for (const [size, scrambleLength, description] of [
   [2, 11, "Bỏ túi · giải tối ưu"],
   [3, 20, "Tiêu chuẩn · xoay được lớp giữa"],
   [4, 40, "Rubik's Revenge · lớp trong"],
+  [5, 60, "Professor's Cube · đủ 5 lớp"],
 ] as const) {
   PuzzleRegistry.register({
     id: `cube-${size}x${size}`,

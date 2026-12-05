@@ -1,6 +1,6 @@
 # Rubik 3D
 
-Rubik 2x2, 3x3, 4x4 trên web và điện thoại (Vite + TypeScript + Three.js + Capacitor).
+Rubik 2x2 đến 5x5 trên web và điện thoại (Vite + TypeScript + Three.js + Capacitor).
 
 ## Chạy thử
 
@@ -14,17 +14,19 @@ npm run build
 
 ## Điều khiển
 
-- Chọn loại khối: nút ở góc trên (2x2, 3x3, 4x4).
+- Chọn loại khối: nút ở góc trên (2x2 đến 5x5).
 - Vuốt trên khối: xoay lớp, kể cả lớp giữa 3x3 (M, E, S). Kéo vùng trống: xoay cả khối.
 - Chụm / mở hai ngón (hoặc lăn chuột): đổi kích thước, 60% – 150%.
 - Hoàn tác / làm lại: nút trên thanh công cụ, Ctrl+Z / Ctrl+Y.
-- Gợi ý, tự giải và nhập màu: cả 2x2, 3x3, 4x4.
+- Nút Cài đặt ở góc trên: âm thanh, tiết kiệm pin (tối đa 30fps, giảm độ nét).
+  Thêm tuỳ chọn mới trong `src/core/Settings.ts`.
+- Gợi ý, tự giải và nhập màu: cả 2x2 đến 5x5.
 
 ## Bộ giải
 
 - 2x2: tối ưu (tối đa 11 nước).
 - 3x3: thuật toán hai pha (cubejs).
-- 4x4: góc → cạnh → ô giữa bằng chu trình 3 mảnh; luôn giải được nhưng dài vài trăm nước.
+- 4x4, 5x5: góc (và cạnh giữa) → wing → ô giữa bằng chu trình 3 mảnh; lời giải dài vài trăm nước.
 
 ## Đóng gói app
 

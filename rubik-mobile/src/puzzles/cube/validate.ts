@@ -2,13 +2,14 @@
 import { FACES, stickerLayout } from "./CubeNxN";
 import { permutationIsOdd, readCorners } from "./pieces";
 import { ROTATIONS, rotateState, type Rotation } from "./rotations";
-import { wingModel } from "./wings";
+import { bigModels, outerThree } from "./wings";
 
-/** Hướng xoay đưa 6 ô tâm của khối 3x3 về đúng chỗ. */
-export function centerRotation(state: number[]): Rotation | null {
+/** Hướng xoay đưa 6 ô tâm của khối lẻ về đúng chỗ. */
+export function centerRotation(state: number[], size = 3): Rotation | null {
+  const area = size * size;
   return ROTATIONS.find((r) => {
-    const s = rotateState(state, 3, r);
-    return [0, 1, 2, 3, 4, 5].every((f) => s[f * 9 + 4] === f);
+    const s = rotateState(state, size, r);
+    return [0, 1, 2, 3, 4, 5].every((f) => s[f * area + (area - 1) / 2] === f);
   }) ?? null;
 }
 
@@ -25,21 +26,33 @@ export function validateState(state: number[], size: number): string | null {
 
   if (size === 3) return validate3(state);
 
+  if (size === 5) {
+    const rotation = centerRotation(state, 5);
+    if (!rotation) return "Các ô tâm không đúng vị trí so với nhau.";
+    const upright = rotateState(state, 5, rotation);
+    return validate3(outerThree(upright)) ?? validateInner(upright, 5);
+  }
+
   const corners = readCorners(state, size);
   if (typeof corners === "string") return corners;
 
-  if (size === 4) {
-    const wings = wingModel().read(state);
-    if (new Set(wings).size !== 24 || wings.includes(-1)) {
-      return "Các mảnh cạnh bị sai: có mảnh trùng nhau, lật ngược hoặc không tồn tại.";
-    }
+  return size === 4 ? validateInner(state, 4) : null;
+}
 
-    const centers = [0, 0, 0, 0, 0, 0];
-    stickerLayout(4).forEach(({ position }, i) => {
-      if (position.filter((v) => Math.abs(v) < 1.5).length === 2) centers[state[i]]++;
-    });
-    const bad = centers.findIndex((n) => n !== 4);
-    if (bad >= 0) return `Ô giữa màu ${FACES[bad]} đang có ${centers[bad]}, cần đúng 4.`;
+/** Kiểm tra wing và ô giữa của khối 4x4, 5x5. */
+function validateInner(state: number[], size: 4 | 5): string | null {
+  const { wings, centers } = bigModels(size);
+  const pieces = wings.read(state);
+
+  if (new Set(pieces).size !== 24 || pieces.includes(-1)) {
+    return "Các mảnh cạnh bị sai: có mảnh trùng nhau, lật ngược hoặc không tồn tại.";
+  }
+
+  for (const model of centers) {
+    const counts = [0, 0, 0, 0, 0, 0];
+    model.read(state).forEach((color) => counts[color]++);
+    const bad = counts.findIndex((n) => n !== 4);
+    if (bad >= 0) return `Ô giữa màu ${FACES[bad]} đặt sai loại vị trí (có ${counts[bad]}, cần 4).`;
   }
 
   return null;

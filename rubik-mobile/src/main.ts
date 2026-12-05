@@ -1,10 +1,13 @@
 import "./style.css";
+import { SoundEffects } from "./audio/SoundEffects";
+import { browserStorage, Settings } from "./core/Settings";
 import { History, invertMove, type HistoryEntry } from "./core/History";
 import { PuzzleRegistry, type PuzzleDefinition } from "./core/PuzzleRegistry";
 import type { CubeNxN } from "./puzzles/cube/CubeNxN";
 import { SolverClient } from "./solver/SolverClient";
 import { createManualEditor } from "./ui/manualEditor";
 import { createPuzzlePicker } from "./ui/puzzlePicker";
+import { createSettingsDialog } from "./ui/settingsDialog";
 import { CubeView } from "./view/CubeView";
 import { attachGestures } from "./view/gestures";
 
@@ -30,12 +33,14 @@ let session: Session;
 
 const view = new CubeView(byId("stage"));
 const solver = new SolverClient();
+const settings = new Settings(browserStorage());
+const sounds = new SoundEffects(settings.get("sound"));
 
 let hintEnabled = false;
 let suggested: string[] = [];
 let solveVersion = 0;
 let autoPlaying = false;
-/** Số nước gợi ý hiển thị cùng lúc (lời giải 4x4 rất dài). */
+/** Số nước gợi ý hiển thị cùng lúc (lời giải 4x4, 5x5 rất dài). */
 const VISIBLE_MOVES = 30;
 
 // ---------- Giao diện ----------
@@ -150,8 +155,10 @@ async function startAutoSolve(): Promise<void> {
 
 async function turn(move: string, duration?: number): Promise<void> {
   const done = view.animateMove(move, duration);
+  sounds.turn();
   refreshControls();
   await done;
+  if (session.cube.isSolved()) sounds.solved();
 }
 
 async function userMove(move: string, duration?: number): Promise<void> {
@@ -220,17 +227,37 @@ function selectPuzzle(id: string): void {
 
 // ---------- Sự kiện ----------
 
-let zoomTimer = 0;
+let badgeTimer = 0;
 
-function showZoom(zoom: number): void {
+function showBadge(text: string): void {
   const badge = byId("zoom-badge");
-  badge.textContent = `${Math.round(zoom * 100)}%`;
+  badge.textContent = text;
   badge.classList.add("visible");
-  clearTimeout(zoomTimer);
-  zoomTimer = window.setTimeout(() => badge.classList.remove("visible"), 900);
+  clearTimeout(badgeTimer);
+  badgeTimer = window.setTimeout(() => badge.classList.remove("visible"), 900);
 }
 
-attachGestures(view, (move) => void userMove(move), showZoom);
+attachGestures(view, (move) => void userMove(move), (zoom) =>
+  showBadge(`${Math.round(zoom * 100)}%`)
+);
+
+// ---------- Cài đặt ----------
+
+view.setPowerSave(settings.get("powerSave"));
+settings.onChange((key, value) => {
+  if (key === "powerSave") view.setPowerSave(value);
+  if (key === "sound") {
+    sounds.enabled = value;
+    sounds.turn();
+  }
+});
+
+const settingsDialog = createSettingsDialog(settings);
+byId("btn-settings").onclick = () => {
+  autoPlaying = false;
+  refreshControls();
+  settingsDialog.open();
+};
 
 const manualEditor = createManualEditor((state, solveAfter) => {
   if (solveAfter) hintEnabled = false;
@@ -240,8 +267,11 @@ const manualEditor = createManualEditor((state, solveAfter) => {
 
 btnUndo.onclick = () => void travel("undo");
 btnRedo.onclick = () => void travel("redo");
-byId("btn-scramble").onclick = () =>
+byId("btn-scramble").onclick = () => {
+  if (view.isAnimating) return;
+  sounds.scramble();
   replaceState(() => session.cube.scramble(session.definition.scrambleLength));
+};
 byId("btn-reset").onclick = () => {
   if (view.isAnimating) return;
   view.resetView();

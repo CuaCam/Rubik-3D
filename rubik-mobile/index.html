@@ -13,7 +13,12 @@
   <div id="app">
     <header>
       <h1>Rubik <span>3D</span></h1>
-      <button id="btn-picker" type="button" aria-haspopup="dialog"></button>
+      <div class="header-actions">
+        <button id="btn-picker" type="button" aria-haspopup="dialog"></button>
+        <button id="btn-settings" type="button" aria-haspopup="dialog" aria-label="Cài đặt" title="Cài đặt">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h12M16 4v4M8 10v4M18 16v4"/></svg>
+        </button>
+      </div>
     </header>
 
     <div id="stage"><div id="zoom-badge" aria-live="polite"></div></div>
@@ -58,6 +63,14 @@
       <button id="btn-picker-close" type="button" aria-label="Đóng">×</button>
     </div>
     <div id="picker-list"></div>
+  </dialog>
+
+  <dialog id="settings-dialog" aria-labelledby="settings-title">
+    <div class="dialog-head">
+      <h2 id="settings-title">Cài đặt</h2>
+      <button id="btn-settings-close" type="button" aria-label="Đóng">×</button>
+    </div>
+    <div id="settings-list"></div>
   </dialog>
 
   <script type="module" src="/src/main.ts"></script>
