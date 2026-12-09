@@ -7,6 +7,7 @@ import { Settings } from "../src/core/Settings";
 import { Cube3x3 } from "../src/puzzles/cube3x3/Cube3x3";
 import { validateState } from "../src/puzzles/cube/validate";
 import { solve } from "../src/solver/solve";
+import { validateFor } from "../src/puzzles/validateAny";
 import { pathFromHistory } from "../src/solver/historyPath";
 import { EN } from "../src/i18n/en";
 import { setLanguage, translateMessage } from "../src/i18n/i18n";
@@ -107,8 +108,8 @@ describe.each(PuzzleRegistry.getAll())("bộ giải $id", (definition) => {
       const cube = definition.create();
       const moves = cube.getAvailableMoves(); // gồm cả lớp giữa
       for (let k = 0; k < 60; k++) cube.applyMove(moves[Math.floor(Math.random() * moves.length)]);
-      expect(cube.kind === "floppy" ? validateFloppy(cube.getState()) : validateState(cube.getState(), cube.size)).toBeNull();
-      const solution = solve(cube.size, cube.getState(), cube.kind);
+      expect(validateFor(cube, cube.getState())).toBeNull();
+      const solution = solve(cube.size, cube.getState(), cube.kind, cube.dims);
       cube.applySequence(solution);
       expect(cube.isSolved()).toBe(true);
       if (cube.size === 2) expect(solution.length).toBeLessThanOrEqual(11);
@@ -117,7 +118,7 @@ describe.each(PuzzleRegistry.getAll())("bộ giải $id", (definition) => {
 
   it("khối đã giải không cần nước nào", () => {
     const cube = definition.create();
-    expect(solve(cube.size, cube.getState(), cube.kind)).toEqual([]);
+    expect(solve(cube.size, cube.getState(), cube.kind, cube.dims)).toEqual([]);
   });
 });
 

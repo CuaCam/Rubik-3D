@@ -1,5 +1,11 @@
 /** Bản tiếng Anh; khoá là câu tiếng Việt gốc. */
 export const EN: Record<string, string> = {
+  "Khối hộp": "Cuboids",
+  "3×3 rỗng ruột · không có mảnh tâm": "Hollow 3×3 · no center pieces",
+  "Tháp · ba tầng, tầng giữa xoay được": "Tower · three layers, middle layer turns",
+  "Domino · hai tầng, mặt bên xoay nửa vòng": "Domino · two layers, side faces half-turn only",
+  "Không tìm được lời giải: trạng thái không thể có hoặc cách đích quá xa.": "No solution found: the state is impossible or too far from solved.",
+  "Bộ giải trả về lời giải sai.": "The solver returned a wrong solution.",
   "Khối đặc biệt": "Special puzzles",
   "Floppy · chỉ xoay nửa vòng": "Floppy · half turns only",
   "Một màu · phân biệt bằng kích thước": "One color · pieces differ by size",

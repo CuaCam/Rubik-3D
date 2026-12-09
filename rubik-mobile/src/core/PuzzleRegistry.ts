@@ -1,6 +1,8 @@
 import { CubeNxN } from "../puzzles/cube/CubeNxN";
 import { Floppy } from "../puzzles/floppy/Floppy";
 import { MirrorCube } from "../puzzles/mirror/MirrorCube";
+import { Tower, type TowerShape } from "../puzzles/tower/Tower";
+import { VoidCube } from "../puzzles/void/VoidCube";
 
 export interface PuzzleDefinition {
   id: string;
@@ -75,3 +77,23 @@ PuzzleRegistry.register({
   scrambleLength: 20,
   create: () => new MirrorCube(),
 });
+
+PuzzleRegistry.register({
+  id: "void",
+  name: "Void",
+  description: "3×3 rỗng ruột · không có mảnh tâm",
+  category: "Khối đặc biệt",
+  scrambleLength: 20,
+  create: () => new VoidCube(),
+});
+
+for (const shape of ["2x2x3", "3x3x2"] as TowerShape[]) {
+  PuzzleRegistry.register({
+    id: `tower-${shape}`,
+    name: shape.replace(/x/g, "×"),
+    description: shape === "2x2x3" ? "Tháp · ba tầng, tầng giữa xoay được" : "Domino · hai tầng, mặt bên xoay nửa vòng",
+    category: "Khối hộp",
+    scrambleLength: 24,
+    create: () => new Tower(shape),
+  });
+}
