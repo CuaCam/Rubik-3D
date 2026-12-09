@@ -47,6 +47,7 @@ const FLOPPY: Lesson[] = [
 
 export function lessonsFor(size: number, kind: CubeKind = "cube"): Lesson[] {
   if (kind === "floppy") return FLOPPY;
+  if (kind === "tower") return [];
   if (size === 2) return TWO;
   if (size === 3) return THREE;
   return size === 4 ? [...BIG, PARITY] : BIG;

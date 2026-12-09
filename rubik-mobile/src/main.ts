@@ -12,7 +12,7 @@ import { createSettingsDialog } from "./ui/settingsDialog";
 import { CubeView } from "./view/CubeView";
 import { usePalette } from "./view/colors";
 import { setLanguage, localizePage, t, translateMessage } from "./i18n/i18n";
-import { lessonMoves, lessonState, type Lesson } from "./learn/lessons";
+import { lessonMoves, lessonsFor, lessonState, type Lesson } from "./learn/lessons";
 import { advance, recover } from "./learn/progress";
 import { createLearnDialog } from "./ui/learnDialog";
 import { attachGestures } from "./view/gestures";
@@ -62,7 +62,8 @@ function refreshControls(): void {
     byId<HTMLButtonElement>(id).disabled = autoPlaying;
   }
   // Mirror cube không phân biệt mảnh bằng màu nên không nhập màu được.
-  if (session.cube.kind === "mirror") byId<HTMLButtonElement>("btn-manual").disabled = true;
+  if (session.cube.kind === "mirror" || session.cube.kind === "void") byId<HTMLButtonElement>("btn-manual").disabled = true;
+  byId<HTMLButtonElement>("btn-learn").disabled = lessonsFor(session.cube.size, session.cube.kind).length === 0;
   btnHint.setAttribute("aria-pressed", String(hintEnabled));
   byId("solve-actions").hidden = !(hintEnabled || lesson) || suggested.length === 0;
   btnAuto.textContent = t(autoPlaying ? "Dừng" : lesson ? "Làm mẫu" : "Tự giải");
@@ -135,7 +136,7 @@ async function findSolution(): Promise<string[]> {
   if (back && back.length <= 5) return back;
 
   try {
-    const solved = await solver.solve(cube.size, cube.getState(), cube.kind);
+    const solved = await solver.solve(cube.size, cube.getState(), cube.kind, cube.dims);
     return back && back.length < solved.length ? back : solved;
   } catch (error) {
     if (back) return back;

@@ -1,6 +1,5 @@
 import type { CubeNxN } from "../puzzles/cube/CubeNxN";
-import { validateFloppy } from "../puzzles/floppy/Floppy";
-import { validateState } from "../puzzles/cube/validate";
+import { validateFor } from "../puzzles/validateAny";
 import { t, translateMessage } from "../i18n/i18n";
 import { COLOR_NAMES, FACE_COLORS, FACE_SYMBOLS } from "../view/colors";
 
@@ -47,7 +46,7 @@ export function createManualEditor(onApply: (state: number[], solveAfter: boolea
         label.textContent = t(title);
         const cells = document.createElement("div");
         cells.className = "cells";
-        cells.style.gridTemplateColumns = `repeat(${size}, 1fr)`;
+        cells.style.gridTemplateColumns = `repeat(${cube.faceColumns(face)}, 1fr)`;
 
         const indices = layout.flatMap((s, i) => (s.face === face ? [i] : []));
 
@@ -57,7 +56,7 @@ export function createManualEditor(onApply: (state: number[], solveAfter: boolea
           cell.className = "cell";
           cell.style.background = FACE_COLORS[state[index]];
           // Ô tâm của khối lẻ xác định màu của mặt.
-          cell.disabled = size % 2 === 1 && indices.length === size * size && i === (size * size - 1) / 2;
+          cell.disabled = cube.centersFixed && indices.length === size * size && i === (size * size - 1) / 2;
           cell.textContent = FACE_SYMBOLS[state[index]];
           cell.setAttribute("aria-label", `${t(title)} ${i + 1}: ${t(COLOR_NAMES[state[index]])}`);
           cell.onclick = () => { state[index] = selected; status.textContent = ""; render(); };
@@ -71,7 +70,7 @@ export function createManualEditor(onApply: (state: number[], solveAfter: boolea
   }
 
   function apply(solveAfter: boolean): void {
-    const error = cube.kind === "floppy" ? validateFloppy(state) : validateState(state, cube.size);
+    const error = validateFor(cube, state);
     if (error) {
       status.textContent = translateMessage(error);
       return;

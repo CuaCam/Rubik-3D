@@ -65,7 +65,7 @@ export function stickerLayout(size: number): Sticker[] {
 }
 
 /** Xoay một vector 90° ngược chiều kim đồng hồ quanh chiều dương của trục. */
-function rotateOnce([x, y, z]: Vec3, axis: Axis): Vec3 {
+export function rotateOnce([x, y, z]: Vec3, axis: Axis): Vec3 {
   if (axis === 0) return [x, -z, y];
   if (axis === 1) return [z, y, -x];
   return [-y, x, z];
@@ -153,7 +153,7 @@ function buildPermutation(size: number, move: string): number[] {
   return permutation;
 }
 
-export type CubeKind = "cube" | "mirror" | "floppy";
+export type CubeKind = "cube" | "mirror" | "floppy" | "void" | "tower";
 
 export class CubeNxN extends Puzzle {
   public readonly name: string;
@@ -177,6 +177,55 @@ export class CubeNxN extends Puzzle {
     return Array.from({ length: 6 * size * size }, (_, i) =>
       Math.floor(i / (size * size))
     );
+  }
+
+  /** Kích thước ba chiều (x, y, z). */
+  public get dims(): Vec3 {
+    return [this.size, this.size, this.size];
+  }
+
+  /** Ô tâm cố định màu mặt (khối lẻ). */
+  public get centersFixed(): boolean {
+    return this.size % 2 === 1;
+  }
+
+  /** Khối rỗng ruột: mảnh tâm không hiển thị. */
+  public get hollow(): boolean {
+    return false;
+  }
+
+  /** Số cột của một mặt khi vẽ lưới nhập màu. */
+  public faceColumns(_face: number): number {
+    return this.size;
+  }
+
+  /** Toạ độ các khối con nằm trên bề mặt. */
+  public cubiePositions(): Vec3[] {
+    const axes = this.dims.map((n) => Array.from({ length: n }, (_, i) => i - (n - 1) / 2));
+    const positions: Vec3[] = [];
+
+    for (const x of axes[0]) {
+      for (const y of axes[1]) {
+        for (const z of axes[2]) {
+          const inside = Math.abs(x) < axes[0][axes[0].length - 1]
+            && Math.abs(y) < axes[1][axes[1].length - 1]
+            && Math.abs(z) < axes[2][axes[2].length - 1];
+          if (!inside) positions.push([x, y, z]);
+        }
+      }
+    }
+
+    return positions;
+  }
+
+  /** Lớp, góc xoay của một nước đi. */
+  public turnOf(move: string): LayerTurn {
+    return parseMove(move, this.size);
+  }
+
+  /** Tên nước đi khi vuốt lớp ở toạ độ `layer`; null nếu khối không cho xoay. */
+  public nameFor(axis: Axis, layer: number, direction: number): string | null {
+    return moveName(this.size, axis, layer, direction);
   }
 
   /** Vị trí các ô, đúng thứ tự trong mảng trạng thái. */

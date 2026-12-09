@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { FACE_AXES, moveName, parseMove, type Axis, type CubeNxN } from "../puzzles/cube/CubeNxN";
+import { FACE_AXES, type Axis, type CubeNxN } from "../puzzles/cube/CubeNxN";
 import { FACE_COLORS, FACE_SYMBOLS } from "./colors";
 import { createHintArrows, disposeArrows } from "./hintArrows";
 import { pieceBox, piecePoses } from "../puzzles/mirror/MirrorCube";
@@ -61,29 +61,25 @@ export class CubeView {
     this.cube = cube;
     this.clear();
 
-    const size = cube.size;
-    const h = (size - 1) / 2;
     const body = new RoundedBoxGeometry(0.98, 0.98, 0.98, 3, 0.1);
     const bodyMaterial = new THREE.MeshStandardMaterial({ color: 0x10131a, roughness: 0.55 });
     const plate = new RoundedBoxGeometry(0.82, 0.82, 0.04, 3, 0.019);
     const byKey = new Map<string, THREE.Mesh>();
 
-    for (let x = -h; x <= h; x++) {
-      for (let y = -h; y <= h; y++) {
-        for (let z = -h; z <= h; z++) {
-          if (cube.kind === "floppy" ? y !== 0 : Math.max(Math.abs(x), Math.abs(y), Math.abs(z)) < h) continue;
-          if (cube.kind === "mirror") {
-            this.addMirrorCubie(new THREE.Vector3(x, y, z), byKey);
-            continue;
-          }
-          const cubie = new THREE.Mesh(body, bodyMaterial);
-          cubie.position.set(x, y, z);
-          cubie.userData.home = new THREE.Vector3(x, y, z);
-          byKey.set(`${x},${y},${z}`, cubie);
-          this.cubies.push(cubie);
-          this.root.add(cubie);
-        }
+    for (const position of cube.cubiePositions()) {
+      const [x, y, z] = position;
+      if (cube.kind === "mirror") {
+        this.addMirrorCubie(new THREE.Vector3(x, y, z), byKey);
+        continue;
       }
+      const cubie = new THREE.Mesh(body, bodyMaterial);
+      cubie.position.set(x, y, z);
+      cubie.userData.home = new THREE.Vector3(x, y, z);
+      // Khối rỗng ruột: ẩn các mảnh tâm.
+      cubie.visible = !(cube.hollow && position.filter((v) => v === 0).length >= 2);
+      byKey.set(`${x},${y},${z}`, cubie);
+      this.cubies.push(cubie);
+      this.root.add(cubie);
     }
 
     for (const { face, position } of cube.kind === "mirror" ? [] : cube.layout()) {
@@ -174,11 +170,10 @@ export class CubeView {
     if (move === this.arrowMove) return;
     this.arrowMove = move;
     if (this.arrows) disposeArrows(this.arrows);
-    const half: Partial<Record<string, [number, number, number]>> = {
-      floppy: [1.5, 0.5, 1.5],
-      mirror: [1.95, 2.1, 1.75],
-    };
-    this.arrows = move ? createHintArrows(move, this.cube.size, half[this.cube.kind]) : null;
+    const half: [number, number, number] = this.cube.kind === "mirror"
+      ? [1.95, 2.1, 1.75]
+      : (this.cube.dims.map((n) => n / 2) as [number, number, number]);
+    this.arrows = move ? createHintArrows(move, this.cube.size, half) : null;
     if (this.arrows) this.root.add(this.arrows);
     this.requestRender();
   }
@@ -206,7 +201,7 @@ export class CubeView {
 
   /** Chạy hiệu ứng xoay lớp; trạng thái logic được cập nhật khi xong. */
   public animateMove(move: string, duration = 170): Promise<void> {
-    const { axis, layer, quarterTurns } = parseMove(move, this.cube.size);
+    const { axis, layer, quarterTurns } = this.cube.turnOf(move);
     const selected = this.cubies.filter(
       (c) => (c.userData.home as THREE.Vector3).getComponent(axis) === layer
     );
@@ -251,7 +246,7 @@ export class CubeView {
     this.root.updateMatrixWorld(true);
     this.raycaster.setFromCamera(pointer, this.camera);
 
-    const hit = this.raycaster.intersectObjects(this.cubies, true)[0];
+    const hit = this.raycaster.intersectObjects(this.cubies.filter((c) => c.visible), true)[0];
     if (!hit?.face) return null;
 
     const isSticker = hit.object.userData.normal !== undefined;
@@ -295,11 +290,7 @@ export class CubeView {
     const axis = [0, 1, 2].find((i) => Math.abs(rotation.getComponent(i)) > 0.5) as Axis;
     const coordinate = hit.position.getComponent(axis);
 
-    const move = moveName(this.cube.size, axis, coordinate, rotation.getComponent(axis));
-    if (this.cube.kind !== "floppy") return move;
-
-    // Floppy chỉ xoay nửa vòng bốn lớp bên.
-    return /^[RLFB]/.test(move) ? `${move[0]}2` : null;
+    return this.cube.nameFor(axis, coordinate, rotation.getComponent(axis));
   }
 
   public orbit(dx: number, dy: number): void {
@@ -340,7 +331,7 @@ export class CubeView {
   private applyScale(): void {
     // Mọi kích thước NxN chiếm cùng một khoảng trên màn hình.
     const fit = this.cube?.kind === "mirror" ? 0.8 : 1;
-    this.root.scale.setScalar((3 / (this.cube?.size ?? 3)) * fit * this.zoom);
+    this.root.scale.setScalar((3 / Math.max(...(this.cube?.dims ?? [3]))) * fit * this.zoom);
   }
 
   private resize(): void {

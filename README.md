@@ -28,6 +28,8 @@ npm run build
   trong `AndroidManifest.xml`.
 
 - Khối đặc biệt: Floppy 1x3x3 (giải tối ưu, tối đa 8 nước) và Mirror cube
+- Khối hộp: Tower 2x2x3 và Domino 3x3x2 (lớp chữ nhật chỉ xoay nửa vòng, giải bằng tìm kiếm hai chiều)
+- Void cube: 3x3 rỗng ruột (không có mảnh tâm)
   (logic và bộ giải 3x3; không nhập màu được).
 
 ## Bộ giải

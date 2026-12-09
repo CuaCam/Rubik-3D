@@ -3,7 +3,7 @@
  */
 import {
   CubeNxN, FACE_AXES, parseMove, stickerLayout,
-  type CubeKind, type Sticker, type Vec3,
+  type Axis, type CubeKind, type Sticker, type Vec3,
 } from "../cube/CubeNxN";
 
 const MOVES = ["R2", "L2", "F2", "B2"];
@@ -44,6 +44,16 @@ export class Floppy extends CubeNxN {
   constructor() {
     super(3);
     this.state = [...SOLVED];
+  }
+
+  public override get dims(): Vec3 {
+    return [3, 1, 3];
+  }
+
+  /** Chỉ xoay nửa vòng bốn mặt bên. */
+  public override nameFor(axis: Axis, layer: number, direction: number): string | null {
+    const move = super.nameFor(axis, layer, direction);
+    return move && /^[RLFB]/.test(move) ? `${move[0]}2` : null;
   }
 
   public override layout(): Sticker[] {

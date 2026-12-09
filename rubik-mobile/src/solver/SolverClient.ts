@@ -1,4 +1,4 @@
-import type { CubeKind } from "../puzzles/cube/CubeNxN";
+import type { CubeKind, Vec3 } from "../puzzles/cube/CubeNxN";
 
 interface Pending {
   resolve: (moves: string[]) => void;
@@ -15,12 +15,12 @@ export class SolverClient {
     this.start();
   }
 
-  public solve(size: number, state: number[], kind: CubeKind): Promise<string[]> {
+  public solve(size: number, state: number[], kind: CubeKind, dims: Vec3): Promise<string[]> {
     const id = ++this.nextId;
 
     return new Promise((resolve, reject) => {
       this.pending.set(id, { resolve, reject });
-      this.worker.postMessage({ id, size, state, kind });
+      this.worker.postMessage({ id, size, state, kind, dims });
     });
   }
 
