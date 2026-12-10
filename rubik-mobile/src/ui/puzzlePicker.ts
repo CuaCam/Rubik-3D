@@ -19,6 +19,10 @@ function polyPreview(id: string): HTMLElement {
         if (i + j < 2) polygons.push(`<polygon points="${P(i + 1, j)} ${P(i, j + 1)} ${P(i + 1, j + 1)}" fill="${color(n++ % 3 + 1)}"/>`);
       }
     }
+  } else if (id === "dino") {
+    // Mỗi mặt Dino: bốn tam giác chia bởi hai đường chéo.
+    [["0,0 100,0 50,50", 0], ["100,0 100,100 50,50", 1], ["100,100 0,100 50,50", 2], ["0,100 0,0 50,50", 4]]
+      .forEach(([points, c]) => polygons.push(`<polygon points="${points}" fill="${color(c as number)}"/>`));
   } else {
     // Một mặt Skewb: thoi ở giữa, bốn tam giác ở góc.
     polygons.push(`<polygon points="50,12 88,50 50,88 12,50" fill="${color(0)}"/>`);

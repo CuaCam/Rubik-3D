@@ -1,12 +1,14 @@
 import { invertMove } from "../core/History";
 import { PolyPuzzle, validatePoly, type PolySpec } from "../puzzles/poly/PolyPuzzle";
 import { pyraminxSpec } from "../puzzles/poly/pyraminx";
+import { dinoSpec } from "../puzzles/poly/dino";
 import { skewbSpec } from "../puzzles/poly/skewb";
 import { bidirectional } from "./bidirectional";
 
 export const POLY_SPECS: Record<PolySpec["id"], () => PolySpec> = {
   pyraminx: pyraminxSpec,
   skewb: skewbSpec,
+  dino: dinoSpec,
 };
 
 /**
@@ -28,7 +30,7 @@ export function solvePoly(variant: PolySpec["id"], state: number[]): string[] {
 
   const searchMoves = puzzle
     .movePermutations()
-    .filter(({ name }) => spec.find((m) => name.replace("'", "") === m.name)!.big || variant === "skewb")
+    .filter(({ name }) => spec.find((m) => name.replace("'", "") === m.name)!.big || variant !== "pyraminx")
     .map(({ name, permutation }) => ({ name, permutation: core.map((old) => slot.get(permutation[old])!) }));
   const names = searchMoves.map((m) => m.name);
   const inverse = names.map((name) => names.indexOf(invertMove(name)));

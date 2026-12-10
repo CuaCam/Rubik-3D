@@ -24,7 +24,7 @@ export interface PolyMove {
 }
 
 export interface PolySpec {
-  id: "pyraminx" | "skewb";
+  id: "pyraminx" | "skewb" | "dino";
   stickers: PolySticker[];
   moves: PolyMove[];
   /** Các đỉnh của thân khối (vỏ lồi). */

@@ -2,6 +2,7 @@ import { CubeNxN } from "../puzzles/cube/CubeNxN";
 import { Floppy } from "../puzzles/floppy/Floppy";
 import { MirrorCube } from "../puzzles/mirror/MirrorCube";
 import { PolyPuzzle } from "../puzzles/poly/PolyPuzzle";
+import { dinoSpec } from "../puzzles/poly/dino";
 import { pyraminxSpec } from "../puzzles/poly/pyraminx";
 import { skewbSpec } from "../puzzles/poly/skewb";
 import { Tower, type TowerShape } from "../puzzles/tower/Tower";
@@ -117,4 +118,13 @@ PuzzleRegistry.register({
   category: "Khối đa diện",
   scrambleLength: 12,
   create: () => new PolyPuzzle(skewbSpec()),
+});
+
+PuzzleRegistry.register({
+  id: "dino",
+  name: "Dino",
+  description: "Chỉ có cạnh · xoay ba cạnh quanh một góc",
+  category: "Khối đa diện",
+  scrambleLength: 12,
+  create: () => new PolyPuzzle(dinoSpec()),
 });

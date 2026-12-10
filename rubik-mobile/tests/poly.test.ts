@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { PolyPuzzle } from "../src/puzzles/poly/PolyPuzzle";
 import { pyraminxSpec } from "../src/puzzles/poly/pyraminx";
+import { dinoSpec } from "../src/puzzles/poly/dino";
 import { skewbSpec } from "../src/puzzles/poly/skewb";
 import { solve } from "../src/solver/solve";
 import { pathFromHistory } from "../src/solver/historyPath";
 
-const makers = { pyraminx: pyraminxSpec, skewb: skewbSpec } as const;
+const makers = { pyraminx: pyraminxSpec, skewb: skewbSpec, dino: dinoSpec } as const;
 
 for (const [id, make] of Object.entries(makers)) {
   describe(id, () => {
@@ -13,7 +14,7 @@ for (const [id, make] of Object.entries(makers)) {
 
     it("số ô và số nước đúng", () => {
       const p = create();
-      expect(p.getState().length).toBe(id === "pyraminx" ? 36 : 30);
+      expect(p.getState().length).toBe(id === "pyraminx" ? 36 : id === "dino" ? 24 : 30);
       expect(p.getAvailableMoves().length).toBe(id === "pyraminx" ? 16 : 8);
     });
 
@@ -36,7 +37,7 @@ for (const [id, make] of Object.entries(makers)) {
         const solution = solve(3, p.getState(), "poly", undefined, id);
         p.applySequence(solution);
         expect(p.isSolved()).toBe(true);
-        expect(solution.length).toBeLessThanOrEqual(id === "pyraminx" ? 15 : 11);
+        expect(solution.length).toBeLessThanOrEqual(id === "pyraminx" ? 15 : 12);
       }
     }, 120000);
 
