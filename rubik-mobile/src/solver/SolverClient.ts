@@ -15,12 +15,12 @@ export class SolverClient {
     this.start();
   }
 
-  public solve(size: number, state: number[], kind: CubeKind, dims: Vec3): Promise<string[]> {
+  public solve(size: number, state: number[], kind: CubeKind, dims: Vec3, variant?: string): Promise<string[]> {
     const id = ++this.nextId;
 
     return new Promise((resolve, reject) => {
       this.pending.set(id, { resolve, reject });
-      this.worker.postMessage({ id, size, state, kind, dims });
+      this.worker.postMessage({ id, size, state, kind, dims, variant });
     });
   }
 

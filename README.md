@@ -30,6 +30,7 @@ npm run build
 - Khối đặc biệt: Floppy 1x3x3 (giải tối ưu, tối đa 8 nước) và Mirror cube
 - Khối hộp: Tower 2x2x3 và Domino 3x3x2 (lớp chữ nhật chỉ xoay nửa vòng, giải bằng tìm kiếm hai chiều)
 - Void cube: 3x3 rỗng ruột (không có mảnh tâm)
+- Khối đa diện: Pyraminx (đỉnh u r l b, hai lớp U R L B), Skewb và Dino (R L U F, xoay quanh góc), dùng chung lớp `PolyPuzzle` dựng từ hình học; chưa có nhập màu tay và chế độ học
   (logic và bộ giải 3x3; không nhập màu được).
 
 ## Bộ giải

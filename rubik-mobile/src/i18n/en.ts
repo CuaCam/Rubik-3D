@@ -1,5 +1,9 @@
 /** Bản tiếng Anh; khoá là câu tiếng Việt gốc. */
 export const EN: Record<string, string> = {
+  "Khối đa diện": "Polyhedra",
+  "Chỉ có cạnh · xoay ba cạnh quanh một góc": "Edges only · turns three edges around a corner",
+  "Tứ diện · bốn đỉnh và hai lớp trên xoay được": "Tetrahedron · four tips and the top two layers turn",
+  "Lập phương xoay quanh góc · cắt chéo": "Cube turning around its corners · diagonal cuts",
   "Khối hộp": "Cuboids",
   "3×3 rỗng ruột · không có mảnh tâm": "Hollow 3×3 · no center pieces",
   "Tháp · ba tầng, tầng giữa xoay được": "Tower · three layers, middle layer turns",

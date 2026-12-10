@@ -1,6 +1,10 @@
 import { CubeNxN } from "../puzzles/cube/CubeNxN";
 import { Floppy } from "../puzzles/floppy/Floppy";
 import { MirrorCube } from "../puzzles/mirror/MirrorCube";
+import { PolyPuzzle } from "../puzzles/poly/PolyPuzzle";
+import { dinoSpec } from "../puzzles/poly/dino";
+import { pyraminxSpec } from "../puzzles/poly/pyraminx";
+import { skewbSpec } from "../puzzles/poly/skewb";
 import { Tower, type TowerShape } from "../puzzles/tower/Tower";
 import { VoidCube } from "../puzzles/void/VoidCube";
 
@@ -97,3 +101,30 @@ for (const shape of ["2x2x3", "3x3x2"] as TowerShape[]) {
     create: () => new Tower(shape),
   });
 }
+
+PuzzleRegistry.register({
+  id: "pyraminx",
+  name: "Pyraminx",
+  description: "Tứ diện · bốn đỉnh và hai lớp trên xoay được",
+  category: "Khối đa diện",
+  scrambleLength: 12,
+  create: () => new PolyPuzzle(pyraminxSpec()),
+});
+
+PuzzleRegistry.register({
+  id: "skewb",
+  name: "Skewb",
+  description: "Lập phương xoay quanh góc · cắt chéo",
+  category: "Khối đa diện",
+  scrambleLength: 12,
+  create: () => new PolyPuzzle(skewbSpec()),
+});
+
+PuzzleRegistry.register({
+  id: "dino",
+  name: "Dino",
+  description: "Chỉ có cạnh · xoay ba cạnh quanh một góc",
+  category: "Khối đa diện",
+  scrambleLength: 12,
+  create: () => new PolyPuzzle(dinoSpec()),
+});
