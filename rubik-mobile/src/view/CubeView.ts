@@ -2,7 +2,9 @@ import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { FACE_AXES, type Axis, type CubeNxN } from "../puzzles/cube/CubeNxN";
 import { FACE_COLORS, FACE_SYMBOLS } from "./colors";
-import { createHintArrows, disposeArrows } from "./hintArrows";
+import { ConvexGeometry } from "three/examples/jsm/geometries/ConvexGeometry.js";
+import { PolyPuzzle } from "../puzzles/poly/PolyPuzzle";
+import { createHintArrows, createPolyHint, disposeArrows } from "./hintArrows";
 import { pieceBox, piecePoses } from "../puzzles/mirror/MirrorCube";
 
 export const MIN_ZOOM = 0.6;
@@ -13,6 +15,8 @@ const AXIS_NAMES = ["x", "y", "z"] as const;
 export interface StickerHit {
   position: THREE.Vector3;
   normal: THREE.Vector3;
+  /** Chỉ số ô màu (khối đa diện). */
+  index?: number;
 }
 
 /** Phần hiển thị 3D, dùng chung cho mọi khối NxN. */
@@ -24,6 +28,7 @@ export class CubeView {
   private pivot = new THREE.Group();
   private raycaster = new THREE.Raycaster();
   private cubies: THREE.Mesh[] = [];
+  private extras: THREE.Mesh[] = [];
   private stickers: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>[] = [];
   private cube!: CubeNxN;
   private zoom = 1;
@@ -61,6 +66,11 @@ export class CubeView {
     this.cube = cube;
     this.clear();
 
+    if (cube instanceof PolyPuzzle) {
+      this.buildPoly(cube);
+      return;
+    }
+
     const body = new RoundedBoxGeometry(0.98, 0.98, 0.98, 3, 0.1);
     const bodyMaterial = new THREE.MeshStandardMaterial({ color: 0x10131a, roughness: 0.55 });
     const plate = new RoundedBoxGeometry(0.82, 0.82, 0.04, 3, 0.019);
@@ -92,6 +102,44 @@ export class CubeView {
       sticker.userData.normal = normal;
       byKey.get(position.join(","))!.add(sticker);
       this.stickers.push(sticker);
+    }
+
+    this.applyScale();
+    this.sync();
+  }
+
+  private polyBody(points: THREE.Vector3[], inset: number): THREE.Mesh {
+    const shrink = 1 - 0.012 / inset;
+    const geometry = new ConvexGeometry(points.map((p) => p.clone().multiplyScalar(shrink)));
+    return new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color: 0x10131a, roughness: 0.55 }));
+  }
+
+  private buildPoly(cube: PolyPuzzle): void {
+    const { spec } = cube;
+    const body = this.polyBody(spec.body.map((p) => new THREE.Vector3(...p)), spec.inset);
+    this.extras.push(body);
+    this.root.add(body);
+
+    for (const { center, normal, polygon } of spec.stickers) {
+      const c = new THREE.Vector3(...center);
+      const n = new THREE.Vector3(...normal);
+      const vertices = polygon.map((p) => new THREE.Vector3(...p).sub(c).multiplyScalar(0.88).add(c).addScaledVector(n, 0.012));
+      const positions: number[] = [];
+      const middle = c.clone().addScaledVector(n, 0.012);
+      vertices.forEach((v, i) => {
+        const next = vertices[(i + 1) % vertices.length];
+        positions.push(...middle.toArray(), ...v.toArray(), ...next.toArray());
+      });
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+      geometry.computeVertexNormals();
+      const sticker = new THREE.Mesh(
+        geometry,
+        new THREE.MeshStandardMaterial({ roughness: 0.35, side: THREE.DoubleSide })
+      );
+      sticker.userData.index = this.stickers.length;
+      this.stickers.push(sticker);
+      this.root.add(sticker);
     }
 
     this.applyScale();
@@ -131,7 +179,7 @@ export class CubeView {
     const geometries = new Set<THREE.BufferGeometry>();
     const materials = new Set<THREE.Material>();
 
-    for (const mesh of [...this.cubies, ...this.stickers]) {
+    for (const mesh of [...this.cubies, ...this.stickers, ...this.extras]) {
       geometries.add(mesh.geometry);
       materials.add(mesh.material as THREE.Material);
       mesh.removeFromParent();
@@ -143,6 +191,7 @@ export class CubeView {
     materials.forEach((m) => m.dispose());
     this.cubies = [];
     this.stickers = [];
+    this.extras = [];
   }
 
   /** Tô lại màu theo trạng thái logic. */
@@ -170,6 +219,18 @@ export class CubeView {
     if (move === this.arrowMove) return;
     this.arrowMove = move;
     if (this.arrows) disposeArrows(this.arrows);
+    if (this.cube instanceof PolyPuzzle) {
+      if (move) {
+        const { axis, angle, indices, big } = this.cube.polyTurn(move);
+        const a = new THREE.Vector3(...axis);
+        const reach = Math.max(...indices.flatMap((i) => this.cube instanceof PolyPuzzle
+          ? this.cube.spec.stickers[i].polygon.map((p) => a.dot(new THREE.Vector3(...p))) : [0]));
+        this.arrows = createPolyHint(a, angle, reach, big);
+        this.root.add(this.arrows);
+      } else this.arrows = null;
+      this.requestRender();
+      return;
+    }
     const half: [number, number, number] = this.cube.kind === "mirror"
       ? [1.95, 2.1, 1.75]
       : (this.cube.dims.map((n) => n / 2) as [number, number, number]);
@@ -201,6 +262,7 @@ export class CubeView {
 
   /** Chạy hiệu ứng xoay lớp; trạng thái logic được cập nhật khi xong. */
   public animateMove(move: string, duration = 170): Promise<void> {
+    if (this.cube instanceof PolyPuzzle) return this.animatePoly(this.cube, move, duration);
     const { axis, layer, quarterTurns } = this.cube.turnOf(move);
     const selected = this.cubies.filter(
       (c) => (c.userData.home as THREE.Vector3).getComponent(axis) === layer
@@ -236,6 +298,75 @@ export class CubeView {
     });
   }
 
+  private animatePoly(cube: PolyPuzzle, move: string, duration: number): Promise<void> {
+    const { axis, angle, indices } = cube.polyTurn(move);
+    const direction = new THREE.Vector3(...axis);
+    const selected = indices.map((i) => this.stickers[i]);
+    const points = indices.flatMap((i) => cube.spec.stickers[i].polygon.map((p) => new THREE.Vector3(...p)));
+    const chunk = this.polyBody(points, cube.spec.inset);
+
+    this.showHint(null);
+    this.pivot.add(chunk, ...selected);
+    this.isAnimating = true;
+    const start = performance.now();
+
+    return new Promise((resolve) => {
+      const tick = () => {
+        const t = Math.min(1, (performance.now() - start) / duration);
+        this.pivot.quaternion.setFromAxisAngle(direction, angle * (1 - (1 - t) ** 3));
+        this.requestRender();
+
+        if (t < 1) {
+          requestAnimationFrame(tick);
+          return;
+        }
+
+        selected.forEach((s) => this.root.add(s));
+        chunk.removeFromParent();
+        chunk.geometry.dispose();
+        (chunk.material as THREE.Material).dispose();
+        this.pivot.quaternion.identity();
+        cube.applyMove(move);
+        this.isAnimating = false;
+        this.sync();
+        resolve();
+      };
+
+      requestAnimationFrame(tick);
+    });
+  }
+
+  private pickPoly(): StickerHit | null {
+    const hit = this.raycaster.intersectObjects(this.stickers, false)[0];
+    const index = hit?.object.userData.index as number | undefined;
+    if (index === undefined || !(this.cube instanceof PolyPuzzle)) return null;
+    const { center, normal } = this.cube.spec.stickers[index];
+    return { position: new THREE.Vector3(...center), normal: new THREE.Vector3(...normal), index };
+  }
+
+  /** Chọn nước xoay nhóm ô chứa ô được chạm, theo hướng vuốt trên màn hình. */
+  private polySwipe(cube: PolyPuzzle, hit: StickerHit, swipe: THREE.Vector2): string | null {
+    const project = (v: THREE.Vector3) => this.root.localToWorld(v.clone()).project(this.camera);
+    const from = project(hit.position);
+    let best: { move: string; dot: number; size: number } | null = null;
+
+    for (const move of cube.getAvailableMoves()) {
+      const { axis, angle, indices } = cube.polyTurn(move);
+      if (!indices.includes(hit.index!)) continue;
+
+      // Chuyển động tiếp tuyến của ô khi nhóm xoay theo nước này.
+      const tangent = new THREE.Vector3(...axis).cross(hit.position).multiplyScalar(Math.sign(angle));
+      const to = project(hit.position.clone().addScaledVector(tangent, 0.3));
+      const screen = new THREE.Vector2((to.x - from.x) * this.camera.aspect, from.y - to.y).normalize();
+      const alignment = swipe.dot(screen);
+      const better = !best || alignment > best.dot + 1e-6
+        || (Math.abs(alignment - best.dot) <= 1e-6 && indices.length < best.size);
+      if (better) best = { move, dot: alignment, size: indices.length };
+    }
+
+    return best && best.dot > 0.5 ? best.move : null;
+  }
+
   public pick(clientX: number, clientY: number): StickerHit | null {
     const rect = this.element.getBoundingClientRect();
     const pointer = new THREE.Vector2(
@@ -245,6 +376,7 @@ export class CubeView {
 
     this.root.updateMatrixWorld(true);
     this.raycaster.setFromCamera(pointer, this.camera);
+    if (this.cube instanceof PolyPuzzle) return this.pickPoly();
 
     const hit = this.raycaster.intersectObjects(this.cubies.filter((c) => c.visible), true)[0];
     if (!hit?.face) return null;
@@ -263,6 +395,7 @@ export class CubeView {
   /** Suy ra nước đi từ hướng vuốt trên một mặt của khối. */
   public moveFromSwipe(hit: StickerHit, dx: number, dy: number): string | null {
     const swipe = new THREE.Vector2(dx, dy).normalize();
+    if (this.cube instanceof PolyPuzzle) return this.polySwipe(this.cube, hit, swipe);
     const origin = this.root.localToWorld(new THREE.Vector3()).project(this.camera);
     let best: THREE.Vector3 | null = null;
     let bestDot = 0;

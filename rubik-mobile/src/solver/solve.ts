@@ -1,5 +1,7 @@
 /** Điểm vào chung của các bộ giải. Thêm loại khối mới: thêm vào bảng dưới. */
 import type { CubeKind, Vec3 } from "../puzzles/cube/CubeNxN";
+import type { PolySpec } from "../puzzles/poly/PolyPuzzle";
+import { solvePoly } from "./solvePoly";
 import { solveTower } from "./solveTower";
 import { solveFloppy } from "../puzzles/floppy/Floppy";
 import { validateState } from "../puzzles/cube/validate";
@@ -17,7 +19,8 @@ const SOLVERS: Record<number, (state: number[]) => string[]> = {
   7: (state) => solveBig(7, state),
 };
 
-export function solve(size: number, state: number[], kind: CubeKind = "cube", dims?: Vec3): string[] {
+export function solve(size: number, state: number[], kind: CubeKind = "cube", dims?: Vec3, variant?: string): string[] {
+  if (kind === "poly") return solvePoly(variant as PolySpec["id"], state);
   if (kind === "tower") return solveTower(dims!, state);
   if (kind === "floppy") return solveFloppy(state);
 

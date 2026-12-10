@@ -153,7 +153,7 @@ function buildPermutation(size: number, move: string): number[] {
   return permutation;
 }
 
-export type CubeKind = "cube" | "mirror" | "floppy" | "void" | "tower";
+export type CubeKind = "cube" | "mirror" | "floppy" | "void" | "tower" | "poly";
 
 export class CubeNxN extends Puzzle {
   public readonly name: string;

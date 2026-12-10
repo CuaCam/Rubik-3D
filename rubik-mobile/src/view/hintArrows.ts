@@ -68,3 +68,37 @@ export function disposeArrows(group: THREE.Group): void {
     }
   });
 }
+
+/** Mũi tên cong quanh một đỉnh: chỉ chiều xoay của nhóm ô; hai vòng là xoay nhiều lớp. */
+export function createPolyHint(axis: THREE.Vector3, angle: number, reach: number, big: boolean): THREE.Group {
+  const group = new THREE.Group();
+  const fill = new THREE.MeshBasicMaterial({ color: 0xff2fd0 });
+  const radius = 0.62 + reach * 0.12;
+  const rings = big ? [0.5, 0.95] : [0.5];
+
+  for (const lift of rings) {
+    const ring = new THREE.Group();
+    const sweep = Math.PI * 1.55;
+    const points: THREE.Vector3[] = [];
+    for (let i = 0; i <= 28; i++) {
+      const t = (i / 28) * sweep;
+      points.push(new THREE.Vector3(Math.cos(t) * radius, Math.sin(t) * radius, 0));
+    }
+    // Góc dương là ngược chiều kim đồng hồ khi nhìn từ đỉnh.
+    if (angle < 0) points.reverse();
+
+    ring.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 40, 0.075, 8), fill));
+    const end = points[points.length - 1];
+    const tangent = end.clone().sub(points[points.length - 3]).normalize();
+    const head = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.42, 14), fill);
+    head.position.copy(end);
+    head.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tangent);
+    ring.add(head);
+
+    ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), axis);
+    ring.position.copy(axis).multiplyScalar(reach + lift);
+    group.add(ring);
+  }
+
+  return group;
+}
