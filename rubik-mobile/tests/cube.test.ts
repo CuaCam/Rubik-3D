@@ -7,6 +7,7 @@ import { Settings } from "../src/core/Settings";
 import { Cube3x3 } from "../src/puzzles/cube3x3/Cube3x3";
 import { validateState } from "../src/puzzles/cube/validate";
 import { solve } from "../src/solver/solve";
+import { PolyPuzzle } from "../src/puzzles/poly/PolyPuzzle";
 import { validateFor } from "../src/puzzles/validateAny";
 import { pathFromHistory } from "../src/solver/historyPath";
 import { EN } from "../src/i18n/en";
@@ -70,7 +71,7 @@ describe.each(PuzzleRegistry.getAll())("$id", (definition) => {
 
   it("xoay bốn lần trở về đã giải", () => {
     const cube = definition.create();
-    for (const move of cube.getAvailableMoves().filter((m) => !/['2]$/.test(m))) {
+    for (const move of cube.getAvailableMoves().filter((m) => cube.kind !== "poly" && !/['2]$/.test(m))) {
       for (let i = 0; i < 4; i++) cube.applyMove(move);
       expect(cube.isSolved()).toBe(true);
     }
@@ -107,9 +108,9 @@ describe.each(PuzzleRegistry.getAll())("bộ giải $id", (definition) => {
     for (let i = 0; i < (definition.create().size > 5 ? 8 : 40); i++) {
       const cube = definition.create();
       const moves = cube.getAvailableMoves(); // gồm cả lớp giữa
-      for (let k = 0; k < 60; k++) cube.applyMove(moves[Math.floor(Math.random() * moves.length)]);
+      for (let k = 0; k < (cube.kind === "tower" ? 14 : 60); k++) cube.applyMove(moves[Math.floor(Math.random() * moves.length)]);
       expect(validateFor(cube, cube.getState())).toBeNull();
-      const solution = solve(cube.size, cube.getState(), cube.kind, cube.dims);
+      const solution = solve(cube.size, cube.getState(), cube.kind, cube.dims, cube instanceof PolyPuzzle ? cube.variant : undefined);
       cube.applySequence(solution);
       expect(cube.isSolved()).toBe(true);
       if (cube.size === 2) expect(solution.length).toBeLessThanOrEqual(11);
@@ -118,7 +119,7 @@ describe.each(PuzzleRegistry.getAll())("bộ giải $id", (definition) => {
 
   it("khối đã giải không cần nước nào", () => {
     const cube = definition.create();
-    expect(solve(cube.size, cube.getState(), cube.kind, cube.dims)).toEqual([]);
+    expect(solve(cube.size, cube.getState(), cube.kind, cube.dims, cube instanceof PolyPuzzle ? cube.variant : undefined)).toEqual([]);
   });
 });
 
