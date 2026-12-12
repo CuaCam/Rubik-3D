@@ -7,6 +7,7 @@ import { PolyPuzzle } from "./puzzles/poly/PolyPuzzle";
 import type { CubeNxN } from "./puzzles/cube/CubeNxN";
 import { SolverClient } from "./solver/SolverClient";
 import { pathFromHistory } from "./solver/historyPath";
+import { createMovePad } from "./ui/movePad";
 import { createManualEditor } from "./ui/manualEditor";
 import { createPuzzlePicker } from "./ui/puzzlePicker";
 import { createSettingsDialog } from "./ui/settingsDialog";
@@ -55,6 +56,8 @@ const VISIBLE_MOVES = 30;
 
 // ---------- Giao diện ----------
 
+const movePad = createMovePad(byId("move-pad"), (move) => void userMove(move));
+
 function refreshControls(): void {
   const busy = view.isAnimating || autoPlaying;
   btnUndo.disabled = busy || !session.history.canUndo;
@@ -73,6 +76,7 @@ function refreshControls(): void {
     settings.get("arrows") && !view.isAnimating && !autoPlaying ? suggested[0] ?? null : null
   );
   btnNext.disabled = view.isAnimating || autoPlaying;
+  movePad.update(view.isAnimating || autoPlaying, suggested[0] ?? null);
 
   byId("moves").replaceChildren(
     ...suggested.slice(0, VISIBLE_MOVES).map((move) => {
@@ -307,6 +311,7 @@ function selectPuzzle(id: string): void {
 
   session = next;
   view.setCube(session.cube);
+  movePad.render(session.cube);
   byId("btn-picker").textContent = session.definition.name;
 
   void updateGuide();
@@ -324,8 +329,12 @@ function showBadge(text: string): void {
   badgeTimer = window.setTimeout(() => badge.classList.remove("visible"), 900);
 }
 
-attachGestures(view, (move) => void userMove(move), (zoom) =>
-  showBadge(`${Math.round(zoom * 100)}%`)
+attachGestures(
+  view,
+  (move) => void userMove(move),
+  (zoom) => showBadge(`${Math.round(zoom * 100)}%`),
+  // Khối đa diện: nhiều phép xoay có thể trông giống nhau trên màn hình.
+  () => session.cube.kind === "poly" && showBadge(t("Chưa rõ nước đi — hãy vuốt gần đỉnh hoặc dùng nút bên dưới"))
 );
 
 // ---------- Cài đặt ----------

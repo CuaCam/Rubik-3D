@@ -396,3 +396,18 @@ dialog p { color: var(--muted); font-size: 13px; line-height: 1.5; }
   #status { grid-column: 2; grid-row: 2; align-self: end; overflow-y: auto; max-height: 100%; }
   nav { grid-column: 2; grid-row: 3; }
 }
+
+/* Bàn nút nước đi (khối đa diện) */
+#move-pad { margin-top: 10px; display: grid; gap: 6px; }
+#move-pad .pad-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 6px; }
+#move-pad button {
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 15px;
+}
+#move-pad button:not(:disabled):active { transform: scale(0.95); }
+#move-pad button.suggested { border-color: var(--accent); background: rgba(124, 108, 255, 0.3); }
+#move-pad button:disabled { opacity: 0.5; }
