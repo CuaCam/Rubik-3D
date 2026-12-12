@@ -29,6 +29,7 @@ export class CubeView {
   private raycaster = new THREE.Raycaster();
   private cubies: THREE.Mesh[] = [];
   private extras: THREE.Mesh[] = [];
+  private labels: THREE.Sprite[] = [];
   private stickers: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>[] = [];
   private cube!: CubeNxN;
   private zoom = 1;
@@ -142,6 +143,39 @@ export class CubeView {
       this.root.add(sticker);
     }
 
+    // Chấm trắng đánh dấu các đỉnh xoay.
+    const seen = new Set<string>();
+    for (const move of spec.moves) {
+      const key = move.axis.map((v) => v.toFixed(3)).join();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const dot = new THREE.Mesh(
+        new THREE.SphereGeometry(0.075, 14, 10),
+        new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 })
+      );
+      dot.position.copy(this.polyVertex(cube, move.name)).addScaledVector(new THREE.Vector3(...move.axis), 0.03);
+      this.extras.push(dot);
+      this.root.add(dot);
+
+      // Nhãn chữ cạnh đỉnh, khớp với tên nút trên bàn nút nước đi.
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 64;
+      const ctx = canvas.getContext("2d")!;
+      ctx.font = "bold 44px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.lineWidth = 7;
+      ctx.strokeStyle = "rgba(5,7,12,0.9)";
+      ctx.strokeText(move.name.toUpperCase(), 32, 34);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillText(move.name.toUpperCase(), 32, 34);
+      const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(canvas), transparent: true, depthWrite: false }));
+      label.scale.setScalar(0.5);
+      label.position.copy(dot.position).addScaledVector(new THREE.Vector3(...move.axis), 0.34);
+      this.labels.push(label);
+      this.root.add(label);
+    }
+
     this.applyScale();
     this.sync();
   }
@@ -184,6 +218,13 @@ export class CubeView {
       materials.add(mesh.material as THREE.Material);
       mesh.removeFromParent();
     }
+
+    for (const label of this.labels) {
+      label.removeFromParent();
+      label.material.map?.dispose();
+      label.material.dispose();
+    }
+    this.labels = [];
 
     this.mirrorShapes.forEach((g) => geometries.add(g));
     this.mirrorShapes.clear();
@@ -344,11 +385,26 @@ export class CubeView {
     return { position: new THREE.Vector3(...center), normal: new THREE.Vector3(...normal), index };
   }
 
-  /** Chọn nước xoay nhóm ô chứa ô được chạm, theo hướng vuốt trên màn hình. */
-  private polySwipe(cube: PolyPuzzle, hit: StickerHit, swipe: THREE.Vector2): string | null {
+  /** Điểm đỉnh (tâm xoay) của một nước: đầu xa nhất của nhóm ô dọc theo trục. */
+  private polyVertex(cube: PolyPuzzle, move: string): THREE.Vector3 {
+    const { axis, indices } = cube.polyTurn(move);
+    const a = new THREE.Vector3(...axis);
+    const reach = Math.max(
+      ...indices.flatMap((i) => cube.spec.stickers[i].polygon.map((p) => a.dot(new THREE.Vector3(...p))))
+    );
+    return a.multiplyScalar(reach);
+  }
+
+  /**
+   * Chọn nước xoay từ hướng vuốt. Điểm = độ khớp hướng vuốt với chuyển động của ô
+   * + độ gần đỉnh xoay (người chơi thường cầm gần chỗ muốn xoay). Nếu hai phép
+   * xoay khác nhau gần bằng điểm hoặc vuốt lệch quá, bỏ qua thay vì xoay nhầm.
+   */
+  public polySwipe(cube: PolyPuzzle, hit: StickerHit, swipe: THREE.Vector2): string | null {
     const project = (v: THREE.Vector3) => this.root.localToWorld(v.clone()).project(this.camera);
     const from = project(hit.position);
-    let best: { move: string; dot: number; size: number } | null = null;
+    const radius = Math.max(...cube.spec.body.map((p) => Math.hypot(...p))) * 2;
+    const scored: Array<{ move: string; axis: string; score: number; alignment: number; size: number }> = [];
 
     for (const move of cube.getAvailableMoves()) {
       const { axis, angle, indices } = cube.polyTurn(move);
@@ -357,14 +413,25 @@ export class CubeView {
       // Chuyển động tiếp tuyến của ô khi nhóm xoay theo nước này.
       const tangent = new THREE.Vector3(...axis).cross(hit.position).multiplyScalar(Math.sign(angle));
       const to = project(hit.position.clone().addScaledVector(tangent, 0.3));
-      const screen = new THREE.Vector2((to.x - from.x) * this.camera.aspect, from.y - to.y).normalize();
-      const alignment = swipe.dot(screen);
-      const better = !best || alignment > best.dot + 1e-6
-        || (Math.abs(alignment - best.dot) <= 1e-6 && indices.length < best.size);
-      if (better) best = { move, dot: alignment, size: indices.length };
+      const screen = new THREE.Vector2((to.x - from.x) * this.camera.aspect, from.y - to.y);
+      if (screen.lengthSq() < 1e-10) continue;
+      const alignment = swipe.dot(screen.normalize());
+      const proximity = 1 - Math.min(1, hit.position.distanceTo(this.polyVertex(cube, move)) / radius);
+
+      scored.push({ move, axis: axis.join(), score: alignment + 0.5 * proximity, alignment, size: indices.length });
     }
 
-    return best && best.dot > 0.5 ? best.move : null;
+    // Nước đỉnh và nước hai lớp cùng trục, cùng chiều: ưu tiên nhóm nhỏ hơn.
+    const sameTurn = (a: typeof scored[number], b: typeof scored[number]) =>
+      a.axis === b.axis && Math.sign(cube.polyTurn(a.move).angle) === Math.sign(cube.polyTurn(b.move).angle);
+    scored.sort((a, b) => b.score - a.score);
+    const best = scored[0];
+    if (!best || best.alignment < 0.45) return null;
+
+    const rival = scored.find((c) => !sameTurn(c, best));
+    if (rival && best.score - rival.score < 0.1) return null;
+
+    return scored.filter((c) => sameTurn(c, best)).sort((a, b) => a.size - b.size)[0].move;
   }
 
   public pick(clientX: number, clientY: number): StickerHit | null {

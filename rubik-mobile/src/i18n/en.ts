@@ -1,5 +1,7 @@
 /** Bản tiếng Anh; khoá là câu tiếng Việt gốc. */
 export const EN: Record<string, string> = {
+  "Chưa rõ nước đi — hãy vuốt gần đỉnh hoặc dùng nút bên dưới": "Unclear move — swipe closer to a corner or use the buttons below",
+  "Nước đi": "Moves",
   "Khối đa diện": "Polyhedra",
   "Chỉ có cạnh · xoay ba cạnh quanh một góc": "Edges only · turns three edges around a corner",
   "Tứ diện · bốn đỉnh và hai lớp trên xoay được": "Tetrahedron · four tips and the top two layers turn",

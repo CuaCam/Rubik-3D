@@ -7,7 +7,8 @@ import type { CubeView, StickerHit } from "./CubeView";
 export function attachGestures(
   view: CubeView,
   onMove: (move: string) => void,
-  onZoom: (zoom: number) => void
+  onZoom: (zoom: number) => void,
+  onUnclear: () => void = () => {}
 ): void {
   const el = view.element;
   const pointers = new Map<number, { x: number; y: number }>();
@@ -60,6 +61,7 @@ export function attachGestures(
       if (view.isAnimating) return;
       const move = view.moveFromSwipe(hit, dx, dy);
       if (move) onMove(move);
+      else onUnclear();
     }
   });
 
