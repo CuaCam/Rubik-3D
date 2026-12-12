@@ -1,5 +1,6 @@
 import { invertMove } from "../core/History";
 import { PolyPuzzle, validatePoly, type PolySpec } from "../puzzles/poly/PolyPuzzle";
+import { megaminxSpec } from "../puzzles/poly/megaminx";
 import { pyraminxSpec } from "../puzzles/poly/pyraminx";
 import { dinoSpec } from "../puzzles/poly/dino";
 import { skewbSpec } from "../puzzles/poly/skewb";
@@ -7,6 +8,8 @@ import { bidirectional } from "./bidirectional";
 
 export const POLY_SPECS: Record<PolySpec["id"], () => PolySpec> = {
   pyraminx: pyraminxSpec,
+  master: () => pyraminxSpec(4),
+  megaminx: megaminxSpec,
   skewb: skewbSpec,
   dino: dinoSpec,
 };
@@ -16,6 +19,10 @@ export const POLY_SPECS: Record<PolySpec["id"], () => PolySpec> = {
  * từng đỉnh về đúng. Skewb: tìm kiếm hai chiều trên toàn bộ trạng thái.
  */
 export function solvePoly(variant: PolySpec["id"], state: number[]): string[] {
+  if (variant === "master" || variant === "megaminx") {
+    // Số trạng thái quá lớn để tìm kiếm; gợi ý dựa trên lịch sử xoay trong app.
+    throw new Error("Khối này chưa tự giải được từ thế bất kỳ; gợi ý chỉ dùng được với thế bạn đã xáo hoặc xoay trong app.");
+  }
   const puzzle = new PolyPuzzle(POLY_SPECS[variant]());
   const error = validatePoly(puzzle, state);
   if (error) throw new Error(error);

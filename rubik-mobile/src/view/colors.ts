@@ -20,4 +20,9 @@ export function usePalette(name: PaletteName): void {
   FACE_SYMBOLS.splice(0, 6, ...(palette.symbols ?? ["", "", "", "", "", ""]));
 }
 
+/** Sáu màu bổ sung cho Megaminx; màu k + 6 nằm ở mặt đối diện màu k. */
+export const EXTRA_COLORS = ["#9aa3b2", "#ff8fb8", "#a4de2c", "#e8dcb0", "#9b59d0", "#4fd1e8"];
+
+export const colorOf = (index: number): string => FACE_COLORS[index] ?? EXTRA_COLORS[index - 6];
+
 export const COLOR_NAMES = ["Trắng", "Đỏ", "Xanh lá", "Vàng", "Cam", "Xanh dương"];

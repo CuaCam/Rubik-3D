@@ -103,7 +103,10 @@ describe("lớp giữa 3x3", () => {
   });
 });
 
-describe.each(PuzzleRegistry.getAll())("bộ giải $id", (definition) => {
+// Master Pyraminx và các khối chưa có bộ giải tổng quát được kiểm tra riêng ở poly.test.ts.
+const HAS_SOLVER = (id: string) => !["master-pyraminx", "megaminx"].includes(id);
+
+describe.each(PuzzleRegistry.getAll().filter((d) => HAS_SOLVER(d.id)))("bộ giải $id", (definition) => {
   it("giải được các trạng thái ngẫu nhiên", () => {
     for (let i = 0; i < (definition.create().size > 5 ? 8 : 40); i++) {
       const cube = definition.create();

@@ -3,6 +3,7 @@ import { Floppy } from "../puzzles/floppy/Floppy";
 import { MirrorCube } from "../puzzles/mirror/MirrorCube";
 import { PolyPuzzle } from "../puzzles/poly/PolyPuzzle";
 import { dinoSpec } from "../puzzles/poly/dino";
+import { megaminxSpec } from "../puzzles/poly/megaminx";
 import { pyraminxSpec } from "../puzzles/poly/pyraminx";
 import { skewbSpec } from "../puzzles/poly/skewb";
 import { Tower, type TowerShape } from "../puzzles/tower/Tower";
@@ -112,6 +113,15 @@ PuzzleRegistry.register({
 });
 
 PuzzleRegistry.register({
+  id: "master-pyraminx",
+  name: "Master Pyraminx",
+  description: "Tứ diện bốn lớp · ba kiểu xoay mỗi đỉnh",
+  category: "Khối đa diện",
+  scrambleLength: 20,
+  create: () => new PolyPuzzle(pyraminxSpec(4)),
+});
+
+PuzzleRegistry.register({
   id: "skewb",
   name: "Skewb",
   description: "Lập phương xoay quanh góc · cắt chéo",
@@ -127,4 +137,13 @@ PuzzleRegistry.register({
   category: "Khối đa diện",
   scrambleLength: 12,
   create: () => new PolyPuzzle(dinoSpec()),
+});
+
+PuzzleRegistry.register({
+  id: "megaminx",
+  name: "Megaminx",
+  description: "Thập nhị diện · 12 mặt, xoay mỗi mặt 72°",
+  category: "Khối đa diện",
+  scrambleLength: 30,
+  create: () => new PolyPuzzle(megaminxSpec()),
 });

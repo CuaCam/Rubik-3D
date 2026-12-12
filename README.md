@@ -31,6 +31,8 @@ npm run build
 - Khối hộp: Tower 2x2x3 và Domino 3x3x2 (lớp chữ nhật chỉ xoay nửa vòng, giải bằng tìm kiếm hai chiều)
 - Void cube: 3x3 rỗng ruột (không có mảnh tâm)
 - Khối đa diện: Pyraminx (đỉnh u r l b, hai lớp U R L B), Skewb và Dino (R L U F, xoay quanh góc), dùng chung lớp `PolyPuzzle` dựng từ hình học; chưa có nhập màu tay và chế độ học
+- Thêm Master Pyraminx (4 lớp) và Megaminx (12 mặt, 12 màu). Hai khối này chưa có bộ giải từ thế bất kỳ: gợi ý/tự giải đi ngược lịch sử xoay trong app.
+- Khối đa diện có bàn nút nước đi, chấm và nhãn tại các tâm xoay; vuốt chỉ xoay khi nhận ra rõ nước đi, nếu không sẽ báo để dùng bàn nút.
   (logic và bộ giải 3x3; không nhập màu được).
 
 ## Bộ giải
