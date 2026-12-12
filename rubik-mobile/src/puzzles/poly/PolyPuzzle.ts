@@ -24,7 +24,7 @@ export interface PolyMove {
 }
 
 export interface PolySpec {
-  id: "pyraminx" | "skewb" | "dino";
+  id: "pyraminx" | "master" | "skewb" | "dino" | "megaminx";
   stickers: PolySticker[];
   moves: PolyMove[];
   /** Các đỉnh của thân khối (vỏ lồi). */
@@ -147,9 +147,10 @@ export class PolyPuzzle extends CubeNxN {
 export function validatePoly(puzzle: PolyPuzzle, state: number[]): string | null {
   const solved = puzzle.solvedColors();
   if (state.length !== solved.length) return `Dữ liệu phải có chính xác ${solved.length} ô.`;
-  if (state.some((c) => !Number.isInteger(c) || c < 0 || c > 5)) return "Có ô chứa màu không hợp lệ.";
+  const colors = Math.max(...solved) + 1;
+  if (state.some((c) => !Number.isInteger(c) || c < 0 || c >= colors)) return "Có ô chứa màu không hợp lệ.";
 
-  for (let color = 0; color < 6; color++) {
+  for (let color = 0; color < colors; color++) {
     const have = state.filter((c) => c === color).length;
     const need = solved.filter((c) => c === color).length;
     if (have !== need) return `Màu ${color} đang có ${have} ô, cần đúng ${need} ô.`;

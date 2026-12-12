@@ -312,7 +312,11 @@ function selectPuzzle(id: string): void {
   session = next;
   view.setCube(session.cube);
   movePad.render(session.cube);
-  byId("btn-picker").textContent = session.definition.name;
+  const pickerButton = byId("btn-picker");
+  pickerButton.textContent = session.definition.name;
+  // Tên dài (Master Pyraminx) không được xuống dòng.
+  pickerButton.style.whiteSpace = "nowrap";
+  pickerButton.style.fontSize = session.definition.name.length > 10 ? "14px" : "";
 
   void updateGuide();
 }

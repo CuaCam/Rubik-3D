@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { FACE_AXES, type Axis, type CubeNxN } from "../puzzles/cube/CubeNxN";
-import { FACE_COLORS, FACE_SYMBOLS } from "./colors";
+import { colorOf, FACE_SYMBOLS } from "./colors";
 import { ConvexGeometry } from "three/examples/jsm/geometries/ConvexGeometry.js";
 import { PolyPuzzle } from "../puzzles/poly/PolyPuzzle";
 import { createHintArrows, createPolyHint, disposeArrows } from "./hintArrows";
@@ -245,7 +245,7 @@ export class CubeView {
 
     this.cube.getState().forEach((color, i) => {
       const material = this.stickers[i].material;
-      material.color.set(FACE_COLORS[color]);
+      material.color.set(colorOf(color));
       const map = FACE_SYMBOLS[color] ? this.symbolTexture(FACE_SYMBOLS[color]) : null;
       if (material.map !== map) {
         material.map = map;

@@ -1,23 +1,33 @@
 import { PuzzleRegistry, type PuzzleDefinition } from "../core/PuzzleRegistry";
 import { t } from "../i18n/i18n";
-import { FACE_COLORS } from "../view/colors";
+import { colorOf, FACE_COLORS } from "../view/colors";
 
 /** Hình xem trước: một mặt khối với đúng số ô. */
 function polyPreview(id: string): HTMLElement {
   const box = document.createElement("span");
   box.className = "preview poly";
-  const color = (i: number) => FACE_COLORS[i % 6];
+  const color = (i: number) => colorOf(i % 12);
   const polygons: string[] = [];
 
-  if (id === "pyraminx") {
+  if (id === "pyraminx" || id === "master-pyraminx") {
+    const layers = id === "pyraminx" ? 3 : 4;
     // Một mặt tứ diện: 9 tam giác nhỏ.
-    const P = (i: number, j: number) => `${(50 + (i - j) * 15).toFixed(1)},${(10 + (i + j) * 26).toFixed(1)}`;
+    const P = (i: number, j: number) => `${(50 + (i - j) * (45 / layers)).toFixed(1)},${(10 + (i + j) * (78 / layers)).toFixed(1)}`;
     let n = 0;
-    for (let i = 0; i < 3; i++) {
-      for (let j = 0; i + j < 3; j++) {
+    for (let i = 0; i < layers; i++) {
+      for (let j = 0; i + j < layers; j++) {
         polygons.push(`<polygon points="${P(i, j)} ${P(i + 1, j)} ${P(i, j + 1)}" fill="${color(n++ % 3 + 1)}"/>`);
-        if (i + j < 2) polygons.push(`<polygon points="${P(i + 1, j)} ${P(i, j + 1)} ${P(i + 1, j + 1)}" fill="${color(n++ % 3 + 1)}"/>`);
+        if (i + j < layers - 1) polygons.push(`<polygon points="${P(i + 1, j)} ${P(i, j + 1)} ${P(i + 1, j + 1)}" fill="${color(n++ % 3 + 1)}"/>`);
       }
+    }
+  } else if (id === "megaminx") {
+    // Một mặt Megaminx: ngũ giác tâm, năm cạnh, năm góc.
+    const pt = (r: number, k: number) => `${(50 + r * Math.sin((k * Math.PI) / 5)).toFixed(1)},${(52 - r * Math.cos((k * Math.PI) / 5)).toFixed(1)}`;
+    polygons.push(`<polygon points="${[0, 2, 4, 6, 8].map((k) => pt(20, k)).join(" ")}" fill="${color(6)}"/>`);
+    for (let i = 0; i < 5; i++) {
+      const k = i * 2;
+      polygons.push(`<polygon points="${pt(20, k)} ${pt(20, k + 2)} ${pt(42, k + 2)} ${pt(42, k)}" fill="${color(i + 1)}"/>`);
+      polygons.push(`<polygon points="${pt(20, k)} ${pt(42, k)} ${pt(46, k - 1)} ${pt(42, k - 2)}" fill="${color(i + 7)}"/>`);
     }
   } else if (id === "dino") {
     // Mỗi mặt Dino: bốn tam giác chia bởi hai đường chéo.

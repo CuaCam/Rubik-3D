@@ -18,8 +18,11 @@ export function createMovePad(root: HTMLElement, onMove: (move: string) => void)
 
       const bases = cube.getAvailableMoves().filter((m) => !m.endsWith("'"));
       // Pyraminx có hai hàng: đỉnh (chữ thường) và hai lớp (chữ hoa).
-      const rows = [bases.filter((m) => m === m.toLowerCase()), bases.filter((m) => m !== m.toLowerCase())]
+      const groups = [bases.filter((m) => m === m.toLowerCase()), bases.filter((m) => m !== m.toLowerCase())]
         .filter((row) => row.length > 0);
+      // Tối đa bốn nước (tám nút) mỗi hàng.
+      const rows = groups.flatMap((group) =>
+        Array.from({ length: Math.ceil(group.length / 4) }, (_, i) => group.slice(i * 4, i * 4 + 4)));
 
       root.replaceChildren(
         ...rows.map((row) => {
